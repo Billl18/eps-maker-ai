@@ -8,7 +8,10 @@ Pure Vector EPS (EPSF-3.0) Exporter & Vector-Twin PNG Preview Renderer:
 
 from __future__ import annotations
 
+import base64
 import math
+import re
+import zlib
 from pathlib import Path
 
 import fitz  # PyMuPDF
@@ -179,13 +182,15 @@ def write_eps(scene: VectorScene, eps_path: Path) -> Path:
     w, h = scene.width, scene.height
     wi, hi = int(math.ceil(w)), int(math.ceil(h))
     lines = [
-        "%!PS-Adobe-3.0 EPSF-3.0",
+        "%!PS-Adobe-3.1 EPSF-3.0",
         f"%%BoundingBox: 0 0 {wi} {hi}",
         f"%%HiResBoundingBox: 0.000 0.000 {_ps_float(w)} {_ps_float(h)}",
+        f"%%CropBox: 0 0 {wi} {hi}",
         "%%LanguageLevel: 2",
         "%%DocumentData: Clean7Bit",
         f"%%Title: {scene.name}",
         "%%Creator: EPS-Maker-AI Pure Vector Engine",
+        "%AI9_PrintingDataBegin",
         "% DocumentUnits: pt",
         "% TargetResolution: 300 PPI",
         f"% ArtboardSizePt: {wi} x {hi} pt",
@@ -215,10 +220,343 @@ def write_eps(scene: VectorScene, eps_path: Path) -> Path:
             _emit_ps_item(it, h, lines)
         lines.append("gr")
 
-    lines.extend(["gr", "showpage", "%%EOF"])
+    lines.extend(["gr", "showpage", "%%EOF", "%AI9_PrintingDataEnd"])
+    lines.extend(_build_ai9_private_block(scene))
     eps_path.parent.mkdir(parents=True, exist_ok=True)
     eps_path.write_text("\n".join(lines) + "\n", encoding="ascii", errors="strict")
     return eps_path
+
+
+def _ps_str(s: str) -> str:
+    s_ascii = str(s or "Group").encode("ascii", "replace").decode("ascii")
+    return "(" + s_ascii.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)") + ")"
+
+
+def _xml_uid(s: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(s or "Item")).strip("_")
+    return cleaned or "Item"
+
+
+def _rgb_to_cmyk(r: float, g: float, b: float) -> tuple[float, float, float, float]:
+    k = 1.0 - max(r, g, b)
+    if k >= 0.9999:
+        return (0.0, 0.0, 0.0, 1.0)
+    c = (1.0 - r - k) / (1.0 - k)
+    m = (1.0 - g - k) / (1.0 - k)
+    y = (1.0 - b - k) / (1.0 - k)
+    return (max(0.0, min(1.0, c)), max(0.0, min(1.0, m)), max(0.0, min(1.0, y)), max(0.0, min(1.0, k)))
+
+
+def _split_subpaths(segs: list) -> list[tuple[list, bool]]:
+    subpaths: list[tuple[list, bool]] = []
+    cur: list = []
+    closed = False
+    for op, vals in segs:
+        if op == "M":
+            if cur:
+                subpaths.append((cur, closed))
+            cur = [("M", vals)]
+            closed = False
+        elif op == "Z":
+            closed = True
+        else:
+            cur.append((op, vals))
+    if cur:
+        subpaths.append((cur, closed))
+    return subpaths
+
+
+def _emit_ai_path_ops(segs: list, h: float, lines: list[str]) -> None:
+    for op, vals in segs:
+        if op == "M":
+            lines.append(f"{_ps_float(vals[0])} {_ps_float(h - vals[1])} m")
+        elif op == "L":
+            lines.append(f"{_ps_float(vals[0])} {_ps_float(h - vals[1])} L")
+        elif op == "C":
+            x1, y1, x2, y2, x3, y3 = vals
+            lines.append(
+                f"{_ps_float(x1)} {_ps_float(h - y1)} "
+                f"{_ps_float(x2)} {_ps_float(h - y2)} "
+                f"{_ps_float(x3)} {_ps_float(h - y3)} C"
+            )
+
+
+def _sample_gradient_lut(stops: list[tuple[float, str]]) -> list[str]:
+    st = sorted(stops, key=lambda s: s[0])
+    if len(st) < 2:
+        st = [(0.0, st[0][1]), (1.0, st[0][1])]
+    n_samples = 128
+    chans: list[list[int]] = [[] for _ in range(7)]  # C M Y K R G B
+    for i in range(n_samples):
+        u = i / float(n_samples - 1)
+        if u <= st[0][0]:
+            r, g, b = hex_to_rgb01(st[0][1])
+        elif u >= st[-1][0]:
+            r, g, b = hex_to_rgb01(st[-1][1])
+        else:
+            r, g, b = hex_to_rgb01(st[-1][1])
+            for j in range(len(st) - 1):
+                t0, h0 = st[j]
+                t1, h1 = st[j + 1]
+                if t0 <= u <= t1:
+                    frac = 0.0 if t1 <= t0 else (u - t0) / (t1 - t0)
+                    r0, g0, b0 = hex_to_rgb01(h0)
+                    r1, g1, b1 = hex_to_rgb01(h1)
+                    r = r0 + (r1 - r0) * frac
+                    g = g0 + (g1 - g0) * frac
+                    b = b0 + (b1 - b0) * frac
+                    break
+        c, m, y, k = _rgb_to_cmyk(r, g, b)
+        for ci, val in enumerate((c, m, y, k, r, g, b)):
+            chans[ci].append(int(round(max(0.0, min(1.0, val)) * 255)))
+    return [bytes(ch).hex().upper() for ch in chans]
+
+
+def _collect_ai_gradients(scene: VectorScene) -> tuple[dict[int, str], list[str]]:
+    grad_names: dict[int, str] = {}
+    grad_defs: list[str] = []
+
+    def visit(it):
+        if isinstance(it, (VectorGroup, ClipGroup)):
+            for sub in it.items:
+                visit(sub)
+        elif isinstance(it, VectorShape) and isinstance(it.fill, dict):
+            key = id(it.fill)
+            if key in grad_names:
+                return
+            gname = f"EPSGrad_{len(grad_names) + 1}"
+            grad_names[key] = gname
+            gtype = 0 if it.fill["type"] == "linear" else 1
+            st = sorted(it.fill["stops"], key=lambda s: s[0], reverse=True)
+            grad_defs.append(f"%AI5_BeginGradient: ({gname})")
+            grad_defs.append(f"({gname}) {gtype} {len(st)} Bd")
+            grad_defs.append("[")
+            for hx in _sample_gradient_lut(it.fill["stops"]):
+                grad_defs.append("<")
+                grad_defs.append(hx)
+                grad_defs.append(">")
+            grad_defs.append("4 %_Br")
+            grad_defs.append("[")
+            for t_val, col_hex in st:
+                r, g, b = hex_to_rgb01(col_hex)
+                c, m, y, k = _rgb_to_cmyk(r, g, b)
+                grad_defs.append(
+                    f"{c:.4f} {m:.4f} {y:.4f} {k:.4f} {r:.4f} {g:.4f} {b:.4f} 2 1 6 50 {t_val * 100.0:.3f} %_BS"
+                )
+            grad_defs.append("BD")
+            grad_defs.append("%AI5_EndGradient")
+
+    for lyr in scene.ordered_layers():
+        for it in lyr.items:
+            visit(it)
+    return grad_names, grad_defs
+
+
+def _emit_ai_item(it, h: float, lines: list[str], grad_names: dict[int, str], uid_counts: dict[str, int]) -> None:
+    def unique_uid(raw_name: str) -> str:
+        base = _xml_uid(raw_name)
+        cnt = uid_counts.get(base, 0) + 1
+        uid_counts[base] = cnt
+        return base if cnt == 1 else f"{base}_{cnt}"
+
+    if isinstance(it, VectorGroup):
+        lines.append("0 Ae")
+        lines.append("u")
+        for sub in it.items:
+            _emit_ai_item(sub, h, lines, grad_names, uid_counts)
+        lines.append("U")
+        uid = unique_uid(it.name or "Group")
+        lines.append("%_/ArtDictionary :")
+        lines.append(f"%_/XMLUID : {_ps_str(uid)} ; (AI10_ArtUID) ,")
+        lines.append("%_;")
+        lines.append("%_")
+        lines.append("9 () XW")
+        return
+
+    if isinstance(it, ClipGroup):
+        lines.append("0 Ae")
+        lines.append("u")
+        lines.append("q")
+        for subp, _ in _split_subpaths(it.clip_segs):
+            _emit_ai_path_ops(subp, h, lines)
+            lines.append("h")
+        lines.append("W*" if it.fill_rule == "evenodd" else "W")
+        lines.append("n")
+        for sub in it.items:
+            _emit_ai_item(sub, h, lines, grad_names, uid_counts)
+        lines.append("Q")
+        lines.append("U")
+        lines.append("9 () XW")
+        return
+
+    assert isinstance(it, VectorShape)
+    if not it.segs:
+        return
+    subpaths = _split_subpaths(it.segs)
+    if not subpaths:
+        return
+
+    cap_map = {"butt": 0, "round": 1, "square": 2}
+    join_map = {"miter": 0, "round": 1, "bevel": 2}
+    has_fill = it.fill is not None
+    has_stroke = it.stroke is not None and it.stroke_width > 0
+    is_grad = isinstance(it.fill, dict)
+
+    def emit_style_lines() -> None:
+        lines.append("1 Ap")
+        if has_fill and not is_grad:
+            r, g, b = hex_to_rgb01(it.fill)
+            c, m, y, k = _rgb_to_cmyk(r, g, b)
+            lines.append("0 O")
+            lines.append(f"{c:.4f} {m:.4f} {y:.4f} {k:.4f} {r:.4f} {g:.4f} {b:.4f} Xa")
+        if has_stroke:
+            sr, sg, sb = hex_to_rgb01(it.stroke)
+            sc, sm, sy, sk = _rgb_to_cmyk(sr, sg, sb)
+            lines.append("0 R")
+            lines.append(f"{sc:.4f} {sm:.4f} {sy:.4f} {sk:.4f} {sr:.4f} {sg:.4f} {sb:.4f} XA")
+            dash = " ".join(_ps_float(v) for v in it.dasharray) if it.dasharray else ""
+            lines.append(
+                f"{cap_map.get(it.linecap, 1)} J {join_map.get(it.linejoin, 1)} j "
+                f"{_ps_float(it.stroke_width)} w 10 M [{dash}]0 d"
+            )
+        lines.append("1 XR" if it.fill_rule == "evenodd" else "0 XR")
+
+    def paint_op(closed: bool) -> str:
+        if has_fill and has_stroke and not is_grad:
+            return "b" if closed else "B"
+        if has_fill:
+            return "f" if closed else "F"
+        return "s" if closed else "S"
+
+    if len(subpaths) > 1:
+        lines.append("0 Ae")
+        lines.append("*u")
+        emit_style_lines()
+        for sp, closed in subpaths:
+            _emit_ai_path_ops(sp, h, lines)
+            lines.append(paint_op(closed))
+        lines.append("*U")
+    else:
+        sp, closed = subpaths[0]
+        if is_grad:
+            gname = grad_names[id(it.fill)]
+            if it.fill["type"] == "linear":
+                x0, y0 = it.fill["x0"], h - it.fill["y0"]
+                x1, y1 = it.fill["x1"], h - it.fill["y1"]
+                ang = math.degrees(math.atan2(y1 - y0, x1 - x0))
+                glen = max(1.0, math.hypot(x1 - x0, y1 - y0))
+                ox, oy = x0, y0
+            else:
+                ox, oy = it.fill["fx"], h - it.fill["fy"]
+                ang = 0.0
+                glen = max(1.0, it.fill["r"])
+            lines.append("Bb")
+            lines.append(f"1 ({gname}) {_ps_float(ox)} {_ps_float(oy)} {ang:.3f} {glen:.3f} 1 0 0 1 0 0 1 Bg")
+            _emit_ai_path_ops(sp, h, lines)
+            lines.append("f" if closed else "F")
+            lines.append("0 BB")
+            if has_stroke:
+                emit_style_lines()
+                _emit_ai_path_ops(sp, h, lines)
+                lines.append("s" if closed else "S")
+        else:
+            emit_style_lines()
+            _emit_ai_path_ops(sp, h, lines)
+            lines.append(paint_op(closed))
+
+    if it.name:
+        uid = unique_uid(it.name)
+        lines.append("%_/ArtDictionary :")
+        lines.append(f"%_/XMLUID : {_ps_str(uid)} ; (AI10_ArtUID) ,")
+        lines.append("%_;")
+        lines.append("%_")
+
+
+def _build_ai9_private_block(scene: VectorScene) -> list[str]:
+    """Emit standard zlib+ASCII85 %AI9_DataStream so Affinity, VectorCraft, & Illustrator read named Layers & Groups."""
+    w, h = scene.width, scene.height
+    wi, hi = int(math.ceil(w)), int(math.ceil(h))
+    non_empty_layers = [lyr for lyr in scene.ordered_layers() if lyr.items]
+    grad_names, grad_defs = _collect_ai_gradients(scene)
+    uid_counts: dict[str, int] = {}
+
+    ai: list[str] = [
+        f"%%BoundingBox: 0 0 {wi} {hi}",
+        f"%%HiResBoundingBox: 0.000 0.000 {_ps_float(w)} {_ps_float(h)}",
+        "%%DocumentProcessColors: Cyan Magenta Yellow Black",
+        "%AI5_FileFormat 13.0",
+        "%AI3_ColorUsage: Color",
+        "%AI7_ImageSettings: 0",
+        "%AI5_ArtSize: 14400 14400",
+        "%AI5_RulerUnits: 6",
+        "%AI9_ColorModel: 1",
+        "%AI5_ArtFlags: 0 0 0 1 0 0 1 0 0",
+        "%AI5_TargetResolution: 300",
+        f"%AI5_NumLayers: {len(non_empty_layers)}",
+        "%%EndComments",
+        "%%BeginProlog",
+        "%%EndProlog",
+        "%%BeginSetup",
+    ]
+    ai.extend(grad_defs)
+    ai.append("%%EndSetup")
+
+    layer_rgb_tags = [(79, 128, 255), (255, 79, 79), (79, 255, 79), (255, 159, 67), (168, 85, 247)]
+    for idx, lyr in enumerate(non_empty_layers):
+        tr, tg, tb = layer_rgb_tags[idx % len(layer_rgb_tags)]
+        ai.extend([
+            "%AI5_BeginLayer",
+            f"1 1 1 1 0 0 1 1 {tr} {tg} {tb} 0 50 0 Lb",
+            f"{_ps_str(lyr.name)} Ln",
+            "0 AE",
+            "%_/ArtDictionary :",
+            f"%_/XMLUID : {_ps_str(_xml_uid(lyr.name))} ; (AI10_ArtUID) ,",
+            "%_;",
+            "%_",
+        ])
+        for it in lyr.items:
+            _emit_ai_item(it, h, ai, grad_names, uid_counts)
+        ai.extend(["LB", "%AI5_EndLayer--"])
+
+    ai.extend(["%%PageTrailer", "gsave annotatepage grestore showpage", "%%Trailer", "%%EOF"])
+
+    compressed = zlib.compress(("\r\n".join(ai) + "\r\n").encode("ascii", "replace"), level=6)
+    a85 = base64.a85encode(compressed, adobe=False).decode("ascii")
+    wrapped_a85 = ["%" + a85[i:i + 100] for i in range(0, len(a85), 100)]
+    if wrapped_a85:
+        wrapped_a85[-1] += "~>"
+    else:
+        wrapped_a85.append("%~>")
+
+    out = [
+        "userdict /AI9_read_buffer 256 string put",
+        "userdict begin",
+        "/ai9_skip_data",
+        "{",
+        "\tmark",
+        "\t{",
+        "\t\tcurrentfile AI9_read_buffer { readline } stopped",
+        "\t\t{}",
+        "\t\t{",
+        "\t\t\tnot { exit } if",
+        "\t\t\t(%AI9_PrivateDataEnd) eq { exit } if",
+        "\t\t} ifelse",
+        "\t} loop",
+        "\tcleartomark",
+        "} def",
+        "end",
+        "userdict /ai9_skip_data get exec",
+        "%AI9_PrivateDataBegin",
+        "%!PS-Adobe-3.0 EPSF-3.0",
+        "%%Creator: Adobe Illustrator(R) 17.0",
+        "%%AI8_CreatorVersion: 22.0.1",
+        f"%%Title: {_ps_str(scene.name + '.eps')}",
+        "%%Canvassize: 16383",
+        "%AI9_DataStream",
+    ]
+    out.extend(wrapped_a85)
+    out.append("%AI9_PrivateDataEnd")
+    return out
 
 
 def _emit_rl_path(c: canvas.Canvas, segs: list, h: float):
