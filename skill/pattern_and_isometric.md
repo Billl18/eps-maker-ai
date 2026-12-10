@@ -45,7 +45,7 @@ Setiap job pattern **WAJIB** mengisi `tiled_proof_path=f"work/{SLUG}_tiled_proof
 ```python
 export_eps_and_preview(scene, out_dir=OUT_DIR, slug=SLUG, tiled_proof_path=f"work/{SLUG}_tiled_proof.png")
 ```
-Buka & inspeksi langsung `work/<slug>_tiled_proof.png` (grid `2×2`): pastikan **ZERO garis patahan vertikal/horizontal** dan tidak ada motif bertabrakan aneh di garis sambungan! (`pack_output.py` otomatis mengabaikan file `tiled_proof` saat mengemas `.zip` akhir).
+Buka & inspeksi langsung `work/<slug>_tiled_proof.png` (grid `2×2`): pastikan **ZERO garis patahan vertikal/horizontal** dan tidak ada motif bertabrakan aneh di garis sambungan! Jangan simpan `tiled_proof` ke dalam `output/<slug>/` karena folder deliverables hanya boleh berisi tepat `1 .eps` + `1 _preview.png`.
 
 ---
 

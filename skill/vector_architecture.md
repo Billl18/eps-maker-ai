@@ -44,12 +44,15 @@ Parser (`parse_svg_string`) menjaga penuh kurva `C/S/Q/T/A/Z`, `transform`, dan 
 ---
 
 ## 2. STRUKTUR 5 LAYER SEMANTIK & OVERLAPPING ANTI-GAP (5–15px TUCKING)
-Susun elemen di `VectorScene(width=1000, height=1000, name="...")` secara berurutan dari belakang ke depan:
-1. `Layer_0_Background` — Latar solid atau gradient opaque ukuran penuh kanvas + elemen atmosfer luas (`z=0`).
-2. `Layer_1_Back_Accents` — Aura cahaya solid, blob dekoratif, dedaunan belakang, awan/ornamen latar.
-3. `Layer_2_Ambient_Shadows` — Bayangan kontak (*contact shadow*) di bawah kaki/alas objek dengan bentuk elips/polygon warna gelap hangat/dingin yang serasi (**tetap Solid Hex opaque, BUKAN alpha/rgba!**).
-4. `Layer_3_Main_Subject` — Subjek hero utama (`60–75%` area kanvas), bagian belakang dulu baru bagian depan.
-5. `Layer_4_Foreground_Details` — Kilau (*specular highlight*), partikel vektor, garis kontur/rim luar, elemen bingkai depan, atau badge teks ber-outline.
+2. `Layer_0_Background` — Latar solid atau gradient opaque ukuran penuh kanvas + elemen atmosfer luas (`z=0`).
+3. `Layer_1_Back_Accents` — Aura cahaya solid, blob dekoratif, dedaunan belakang, awan/ornamen latar.
+4. `Layer_2_Ambient_Shadows` — Bayangan kontak (*contact shadow*) di bawah kaki/alas objek dengan bentuk elips/polygon warna gelap hangat/dingin yang serasi (**tetap Solid Hex opaque, BUKAN alpha/rgba!**).
+5. `Layer_3_Main_Subject` — Subjek hero utama (`60–75%` area kanvas), bagian belakang dulu baru bagian depan.
+6. `Layer_4_Foreground_Details` — Kilau (*specular highlight*), partikel vektor, garis kontur/rim luar, elemen bingkai depan, atau badge teks ber-outline.
+
+### Ukuran Kanvas Default: Wajib 4K (`pt`) & Thumbnail `300 PPI`
+- Gunakan `VectorScene.from_ratio("16:9")` / `"1:1"` / `"9:16"` / `"4:3"` / `"3:2"` / `"4:5"` (atau default `VectorScene()` = `3840 × 3840 pt`).
+- Jika mendesain di koordinat bersih seperti `1000 × 1000` atau `1600 × 900`, `export_eps_and_preview()` **otomatis meng-upscale vektor tanpa kehilangan detail** (`ensure_4k_pt`) agar artboard `.eps` akhir selalu beresolusi **4K dengan satuan `pt`** (sisi panjang `3840 pt`: misalnya `3840×3840 pt`, `3840×2160 pt`, `2160×3840 pt`, `3840×2560 pt`) dan `_preview.png` selalu dirender **4K (`3840 px` sisi panjang) @ `300 PPI` (bukan DPI)**!
 
 ### Aturan Overlap / Tucking 5–15px & Outline Bersih
 - **Anti Celah Garis Rambut (*Zero Hairline Gap*)**: Bagian sambungan seperti leher masuk ke kerah baju, tangkai bunga masuk ke dalam pot/vas, tangan masuk ke lengan baju, atau kelopak di belakang kepala bunga **WAJIB disisipkan masuk (tuck) sedalam `5–15 px` di bawah layer penutupnya**! Jangan meletakkan dua path saling bersentuhan tepi persis (*butt-joint*) karena zoom `400%` akan menampilkan celah tipis.

@@ -160,6 +160,9 @@ def write_eps(scene: VectorScene, eps_path: Path) -> Path:
         "%%DocumentData: Clean7Bit",
         f"%%Title: {scene.name}",
         "%%Creator: EPS-Maker-AI Pure Vector Engine",
+        "% DocumentUnits: pt",
+        "% TargetResolution: 300 PPI",
+        f"% ArtboardSizePt: {wi} x {hi} pt",
         "%%EndComments",
         "%%BeginProlog",
         "/np {newpath} bind def",
@@ -260,8 +263,14 @@ def _emit_rl_item(c: canvas.Canvas, it, h: float) -> None:
         c.restoreState()
 
 
-def render_preview_png(scene: VectorScene, preview_png: Path, tiled_proof_png: Path | None = None) -> Path:
-    """Render exact geometric PDF vector twin via ReportLab -> PyMuPDF into crisp high-res PNG preview."""
+def render_preview_png(
+    scene: VectorScene,
+    preview_png: Path,
+    tiled_proof_png: Path | None = None,
+    target_px: float = 3840.0,
+    ppi: int = 300,
+) -> Path:
+    """Render exact geometric PDF vector twin via ReportLab -> PyMuPDF into crisp 4K 300-PPI PNG preview."""
     w, h = scene.width, scene.height
     tmp_pdf = preview_png.with_suffix(".twin.pdf")
     tmp_pdf.parent.mkdir(parents=True, exist_ok=True)
@@ -281,12 +290,11 @@ def render_preview_png(scene: VectorScene, preview_png: Path, tiled_proof_png: P
     c.save()
 
     doc = fitz.open(str(tmp_pdf))
-    # Target crisp ~1600-2000px preview resolution
-    target_px = 1800.0
-    scale = max(1.0, target_px / max(w, h))
+    # Guarantee 4K pixel resolution (long edge = 3840px) tagged at 300 PPI
+    scale = target_px / max(w, h)
     pix = doc[0].get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
     img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-    img.save(preview_png, "PNG")
+    img.save(preview_png, "PNG", dpi=(ppi, ppi))
     doc.close()
     tmp_pdf.unlink(missing_ok=True)
 
@@ -299,7 +307,7 @@ def render_preview_png(scene: VectorScene, preview_png: Path, tiled_proof_png: P
         proof.paste(tile, (0, th))
         proof.paste(tile, (tw, th))
         tiled_proof_png.parent.mkdir(parents=True, exist_ok=True)
-        proof.save(tiled_proof_png, "PNG")
+        proof.save(tiled_proof_png, "PNG", dpi=(ppi, ppi))
         print(f"[ok] 2x2 seamless tile proof written: {tiled_proof_png}")
 
     return preview_png
@@ -311,9 +319,12 @@ def export_eps_and_preview(
     slug: str | None = None,
     tiled_proof_path: str | Path | None = None,
     strict_min_shapes: int = 12,
+    enforce_4k_pt: bool = True,
 ) -> tuple[Path, Path]:
-    """Validate microstock compliance, export pure vector .eps, and render crisp preview PNG."""
+    """Validate microstock compliance, enforce 4K pt + 300 PPI standard, export .eps and PNG thumbnail."""
     scene.validate(strict_min_shapes=strict_min_shapes)
+    if enforce_4k_pt:
+        scene.ensure_4k_pt(3840.0)
     shapes, curves = scene.count_primitives()
 
     out_p = Path(out_dir)
@@ -323,10 +334,16 @@ def export_eps_and_preview(
     eps_file = write_eps(scene, out_p / f"{name_slug}.eps")
     prev_file = out_p / f"{name_slug}_preview.png"
     proof_p = Path(tiled_proof_path) if tiled_proof_path else (out_p.parent / f"{name_slug}_tiled_proof.png" if scene.is_pattern else None)
-    render_preview_png(scene, prev_file, tiled_proof_png=proof_p)
+    render_preview_png(scene, prev_file, tiled_proof_png=proof_p, target_px=3840.0, ppi=300)
+
+    with Image.open(prev_file) as im:
+        pw, ph = im.size
+        dpi_info = im.info.get("dpi", (300, 300))
 
     print(
         f"[ok] Exported EPS: {eps_file} ({eps_file.stat().st_size} bytes) | "
-        f"shapes={shapes} | cubic_beziers={curves} | preview={prev_file}"
+        f"artboard={int(round(scene.width))}x{int(round(scene.height))}pt | "
+        f"preview={pw}x{ph}px @ {int(round(dpi_info[0]))} PPI | "
+        f"shapes={shapes} | cubic_beziers={curves}"
     )
     return eps_file, prev_file

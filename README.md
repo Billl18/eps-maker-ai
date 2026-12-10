@@ -6,8 +6,8 @@ A lightweight, token-saving Python vector engine and autonomous workflow built f
 - **Saves Tokens Dramatically**: Generate 100–500+ rich vector paths using compact `Motif` classes, `SeamlessTile` 9-way wrapping, `IsoScene` Z-sorting, and `radial_repeat` symmetry (~40–80 lines of Python instead of hundreds of verbose SVG tags).
 - **Full Cubic Bézier Precision (Zero Over-Simplification)**: Native `PathBuilder` (`M`, `L`, `C`, `S`, `Q`, `A`, `Z`) plus Catmull-Rom smooth splines supporting `(x, y, "corner")` crisp cusps.
 - **Automated Microstock Anti-Reject Checks**: Blocks `<image>` raster bitmaps, `opacity < 1` / `rgba` transparency traps, Gaussian blur filters, raw unoutlined `<text>` tags, and low-detail `< 12` primitive AI-slop.
-- **Exact Vector Twin Previews**: Renders crisp `_preview.png` and `2x2` `_tiled_proof.png` using ReportLab + PyMuPDF directly from vector paths — no heavy `libcairo` binary dependency required.
-- **Standardized Deliverables**: `scripts/pack_output.py` enforces flat ZIP roots (`File Asli/<slug>.eps` — strictly 1 master file — and `Thumbnail/<slug>_preview.png`).
+- **4K `pt` & `300 PPI` Default Standard**: Any aspect ratio (`VectorScene.from_ratio("16:9")`, `"1:1"`, `"9:16"`, `"4:5"`, etc. or custom units) automatically exports to a pure-vector **4K (`3840 pt` long-edge)** EPS artboard and renders its PNG thumbnail at **4K (`3840 px` long-edge) @ `300 PPI`**.
+- **Direct Deliverables (No ZIP)**: `scripts/run_eps.py` verifies that `output/<slug>/` holds strictly 2 files (`<slug>.eps` and `<slug>_preview.png`) ready for direct upload without `.zip` wrapping.
 
 ## Repository Structure
 - `engine/`
@@ -16,8 +16,7 @@ A lightweight, token-saving Python vector engine and autonomous workflow built f
   - `eps_exporter.py`: Native `EPSF-3.0` emitter (`curveto`, `eofill`, `clip`, PostScript Type 2/3 `shfill`) + vector-twin PNG & `2x2` tiled proof generator.
 - `scripts/`
   - `setup.sh`: PEP-668 safe dependency installer (`reportlab`, `pymupdf`, `fonttools`, `pillow`, `numpy`).
-  - `run_eps.py`: Single-command runner for `work/eps_job.py` or clean `.svg -> .eps` conversion + optional Ghostscript verification.
-  - `pack_output.py`: Safe deliverable ZIP packager enforcing 1 master `.eps` in `File Asli/` and previews in `Thumbnail/`.
+  - `run_eps.py`: Single-command runner for `work/eps_job.py` or clean `.svg -> .eps` conversion + Ghostscript & 2-file deliverable verification.
 - `fonts/`: Bundled offline OFL fonts (`Fredoka-Bold.ttf`, `Nunito-Bold.ttf`) for pure-vector `text_outline` badges/typography.
 - `skill/`: Modular rules for Bézier craft, seamless patterns, isometric illustrations, Drive automation, and WIB scheduling.
 
@@ -25,13 +24,11 @@ A lightweight, token-saving Python vector engine and autonomous workflow built f
 ```bash
 bash scripts/setup.sh
 python3 scripts/run_eps.py work/eps_job.py
-python3 scripts/pack_output.py output/<slug>
 ```
 
 ### Converting a Clean SVG Directly
 ```bash
 python3 scripts/run_eps.py work/artwork.svg --out-dir output/my_design --slug my_design
-python3 scripts/pack_output.py output/my_design
 ```
 
 ## Example: Detailed Bézier Leaf & Flower Motif + Toroidal Pattern

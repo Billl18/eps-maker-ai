@@ -25,7 +25,7 @@ jobs:
       - name: Syntax check all Python modules
         run: python3 -m py_compile engine/*.py scripts/*.py
 
-      - name: Run full Linux smoke test (Bezier + Seamless + Iso + SVG->EPS + ZIP)
+      - name: Run full Linux smoke test (Bezier + Seamless 4K pt + 300 PPI Preview + Ratio 16:9 + No ZIP)
         run: |
           mkdir -p /tmp/eps_test
           cat > /tmp/eps_test/job_pattern.py <<'EOF'
@@ -41,8 +41,6 @@ jobs:
           petal = PathBuilder().smooth([
               (0, -65, "corner"), (28, -32), (24, 15), (0, 55, "corner"), (-24, 15), (-28, -32)
           ], closed=True, tension=0.38)
-          for ang in (0, 60, 120, 180, 240, 300):
-              pass
           petal_m = Motif("Petal")
           petal_m.path(petal, fill=flower_pal["base"], stroke=flower_pal["outline"], stroke_width=2.5)
           petal_m.smooth([(0, -52, "corner"), (14, -22), (8, 28, "corner")], closed=False, stroke=flower_pal["light"], stroke_width=2.5)
@@ -59,5 +57,21 @@ jobs:
               return export_eps_and_preview(scene, out_dir="/tmp/eps_test/out_pat", slug="botanical_test", tiled_proof_path="/tmp/eps_test/tiled.png")
           EOF
           python3 scripts/run_eps.py /tmp/eps_test/job_pattern.py
-          python3 scripts/pack_output.py /tmp/eps_test/out_pat --name botanical_test
-          python3 -c "import zipfile; z=zipfile.ZipFile('/tmp/eps_test/botanical_test.zip'); names=z.namelist(); print('ZIP:', names); assert names == ['File Asli/botanical_test.eps', 'Thumbnail/botanical_test_preview.png']"
+          python3 -c "from pathlib import Path; from PIL import Image; eps=Path('/tmp/eps_test/out_pat/botanical_test.eps').read_text(); assert '%%BoundingBox: 0 0 3840 3840' in eps; im=Image.open('/tmp/eps_test/out_pat/botanical_test_preview.png'); print('PAT:', im.size, im.info.get('dpi')); assert im.size == (3840, 3840) and round(im.info['dpi'][0]) == 300"
+
+          cat > /tmp/eps_test/job_ratio.py <<'EOF'
+          from engine import VectorScene, IsoScene, PathBuilder, export_eps_and_preview
+          scene = VectorScene.from_ratio("16:9", name="ratio_test")
+          scene.layer("Layer_0_Background").rect(0, 0, scene.width, scene.height, fill="#0F172A")
+          iso = IsoScene(scene, 1920, 1180, unit_px=155.0)
+          for i in range(4):
+              iso.box(-2.0 + i * 0.9, -1.0, 0.0, 0.75, 0.75, 0.8 + i * 0.35, "#38BDF8", outline="#0284C7", stroke_width=4.0)
+          lyr = iso.flush()
+          lyr.smooth([(900, 1450), (1500, 1100), (2350, 1120), (2940, 820)], closed=False, stroke="#FBBF24", stroke_width=10)
+          for k in range(8):
+              lyr.circle(420 + k * 420, 320, 36, fill="#34D399")
+          def build():
+              return export_eps_and_preview(scene, out_dir="/tmp/eps_test/out_ratio", slug="ratio_test")
+          EOF
+          python3 scripts/run_eps.py /tmp/eps_test/job_ratio.py
+          python3 -c "from pathlib import Path; from PIL import Image; eps=Path('/tmp/eps_test/out_ratio/ratio_test.eps').read_text(); assert '%%BoundingBox: 0 0 3840 2160' in eps; im=Image.open('/tmp/eps_test/out_ratio/ratio_test_preview.png'); print('16:9:', im.size, im.info.get('dpi')); assert im.size == (3840, 2160) and round(im.info['dpi'][0]) == 300"

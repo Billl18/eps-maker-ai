@@ -34,6 +34,19 @@ def verify_with_ghostscript_if_present(eps_path: Path) -> None:
     print(f"[ok] Ghostscript verified clean EPS: {eps_path.name}")
 
 
+def verify_deliverables_dir(eps_path: Path) -> None:
+    folder = eps_path.parent
+    files = [p.name for p in sorted(folder.iterdir()) if p.is_file() and not p.name.startswith(".")]
+    dirs = [p.name for p in sorted(folder.iterdir()) if p.is_dir()]
+    eps_files = [f for f in files if f.lower().endswith(".eps")]
+    png_files = [f for f in files if f.lower().endswith(".png")]
+    if dirs or len(eps_files) != 1 or len(png_files) != 1 or len(files) != 2:
+        raise RuntimeError(
+            f"Folder output wajib berisi TEPAT 1 .eps + 1 thumbnail .png tanpa subfolder/file lain, ditemukan files={files}, dirs={dirs}"
+        )
+    print(f"[ok] Deliverables clean (no ZIP, 1 EPS + 1 PNG): {files}")
+
+
 def run_py_job(job_path: Path, args_out: str | None, args_slug: str | None) -> int:
     spec = importlib.util.spec_from_file_location("eps_job", str(job_path))
     if spec is None or spec.loader is None:
@@ -45,7 +58,9 @@ def run_py_job(job_path: Path, args_out: str | None, args_slug: str | None) -> i
     if hasattr(mod, "build") and callable(mod.build):
         res = mod.build()
         if isinstance(res, tuple) and res and Path(str(res[0])).suffix.lower() == ".eps":
-            verify_with_ghostscript_if_present(Path(str(res[0])))
+            eps_p = Path(str(res[0]))
+            verify_with_ghostscript_if_present(eps_p)
+            verify_deliverables_dir(eps_p)
         return 0
     if hasattr(mod, "scene"):
         sc = mod.scene
@@ -53,6 +68,7 @@ def run_py_job(job_path: Path, args_out: str | None, args_slug: str | None) -> i
         out_dir = Path(args_out or getattr(mod, "OUT_DIR", f"output/{slug}"))
         eps_p, _ = export_eps_and_preview(sc, out_dir=out_dir, slug=slug)
         verify_with_ghostscript_if_present(eps_p)
+        verify_deliverables_dir(eps_p)
         return 0
     if hasattr(mod, "main") and callable(mod.main):
         mod.main()
@@ -61,7 +77,7 @@ def run_py_job(job_path: Path, args_out: str | None, args_slug: str | None) -> i
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Execute VectorScene Python job or clean SVG -> Pure EPS.")
+    parser = argparse.ArgumentParser(description="Execute VectorScene Python job or clean SVG -> Pure EPS (4K pt + 300 PPI).")
     parser.add_argument("input", help="Path to work/eps_job.py OR clean .svg file")
     parser.add_argument("--out-dir", default=None, help="Output folder (for .svg or scene module)")
     parser.add_argument("--slug", default=None, help="Output slug (default derived from input)")
@@ -79,6 +95,7 @@ def main() -> int:
         scene.name = slug
         eps_p, _ = export_eps_and_preview(scene, out_dir=out_dir, slug=slug)
         verify_with_ghostscript_if_present(eps_p)
+        verify_deliverables_dir(eps_p)
         return 0
 
     return run_py_job(inp, args.out_dir, args.slug)

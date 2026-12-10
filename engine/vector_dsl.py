@@ -470,15 +470,86 @@ class Motif(VectorContainer):
     """Reusable vector component centered around local origin (0, 0)."""
 
 
+def canvas_4k_pt(ratio: str | tuple[float, float] = "1:1", long_edge_pt: float = 3840.0) -> tuple[float, float]:
+    """Compute exact 4K artboard dimensions in PostScript points (pt) for any aspect ratio (e.g. '1:1', '16:9', '9:16', '4:5')."""
+    if isinstance(ratio, str):
+        parts = ratio.strip().replace("/", ":").replace("x", ":").split(":")
+        if len(parts) != 2:
+            raise ValueError(f"Invalid aspect ratio '{ratio}', expected format like '16:9', '1:1', or '4:5'.")
+        rw, rh = float(parts[0]), float(parts[1])
+    else:
+        rw, rh = float(ratio[0]), float(ratio[1])
+    if rw <= 0 or rh <= 0:
+        raise ValueError(f"Aspect ratio components must be positive, got: {ratio}")
+    if rw >= rh:
+        return (float(round(long_edge_pt)), float(round(long_edge_pt * (rh / rw))))
+    return (float(round(long_edge_pt * (rw / rh))), float(round(long_edge_pt)))
+
+
 class VectorScene:
     """Root Artboard containing ordered semantic layers (Layer_0_Background .. Layer_4_Foreground_Details)."""
 
-    def __init__(self, width: float = 1000.0, height: float = 1000.0, name: str = "VectorArtwork", is_pattern: bool = False):
+    def __init__(self, width: float = 3840.0, height: float = 3840.0, name: str = "VectorArtwork", is_pattern: bool = False):
         self.width = float(width)
         self.height = float(height)
         self.name = name
         self.is_pattern = is_pattern
         self.layers: dict[str, VectorContainer] = {}
+
+    @classmethod
+    def from_ratio(
+        cls,
+        ratio: str | tuple[float, float] = "1:1",
+        name: str = "VectorArtwork",
+        is_pattern: bool = False,
+        long_edge_pt: float = 3840.0,
+    ) -> "VectorScene":
+        """Create a VectorScene sized to 4K points (pt) matching the requested aspect ratio."""
+        w, h = canvas_4k_pt(ratio, long_edge_pt=long_edge_pt)
+        return cls(width=w, height=h, name=name, is_pattern=is_pattern)
+
+    def scale_uniform(self, factor: float) -> None:
+        """Losslessly scale all coordinates, Bezier handles, clip masks, gradients, strokes, and dashes uniformly."""
+        if abs(factor - 1.0) < 1e-6:
+            return
+        m = mat_scale(factor, factor)
+
+        def rescale_items(items: list) -> list:
+            out = []
+            for it in items:
+                if isinstance(it, VectorShape):
+                    cloned = it.clone_transformed(m)
+                    cloned.stroke_width = it.stroke_width * factor
+                    if it.dasharray:
+                        cloned.dasharray = [d * factor for d in it.dasharray]
+                    out.append(cloned)
+                elif isinstance(it, ClipGroup):
+                    cloned_clip = ClipGroup(
+                        clip_segs=transform_segs(it.clip_segs, m),
+                        items=rescale_items(it.items),
+                        fill_rule=it.fill_rule,
+                        name=it.name,
+                    )
+                    out.append(cloned_clip)
+            return out
+
+        self.width *= factor
+        self.height *= factor
+        for lyr in self.layers.values():
+            lyr.items = rescale_items(lyr.items)
+
+    def ensure_4k_pt(self, target_long_edge_pt: float = 3840.0) -> float:
+        """Ensure exported EPS artboard long edge is always 4K in points (pt), preserving aspect ratio."""
+        cur_long = max(self.width, self.height)
+        if cur_long <= 0:
+            return 1.0
+        if cur_long < target_long_edge_pt - 1e-3:
+            factor = target_long_edge_pt / cur_long
+            self.scale_uniform(factor)
+            self.width = float(round(self.width))
+            self.height = float(round(self.height))
+            return factor
+        return 1.0
 
     def layer(self, layer_name: str) -> VectorContainer:
         if layer_name not in self.layers:
