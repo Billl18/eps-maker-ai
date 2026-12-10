@@ -12,6 +12,8 @@ import base64
 import math
 import re
 import zlib
+from xml.sax.saxutils import escape as _xml_escape
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import fitz  # PyMuPDF
@@ -178,6 +180,174 @@ def _emit_ps_item(it, h: float, lines: list[str]) -> None:
         lines.append("gr")
 
 
+def _segs_to_svg_d(segs: list) -> str:
+    parts: list[str] = []
+    for op, vals in segs:
+        if op == "M":
+            parts.append(f"M {vals[0]:.3f} {vals[1]:.3f}")
+        elif op == "L":
+            parts.append(f"L {vals[0]:.3f} {vals[1]:.3f}")
+        elif op == "C":
+            x1, y1, x2, y2, x3, y3 = vals
+            parts.append(f"C {x1:.3f} {y1:.3f} {x2:.3f} {y2:.3f} {x3:.3f} {y3:.3f}")
+        elif op == "Z":
+            parts.append("Z")
+    return " ".join(parts)
+
+
+def write_svg(scene: VectorScene, svg_path: Path) -> Path:
+    """Export lossless 4K pt SVG with named <g> hierarchy, pure Cubic Bezier paths, and clipPaths."""
+    w, h = scene.width, scene.height
+    used_ids: set[str] = set()
+
+    def unique_id(raw: str, fallback: str = "Item") -> str:
+        base = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(raw or fallback)).strip("_.-") or fallback
+        if not re.match(r"^[A-Za-z_]", base):
+            base = f"G_{base}"
+        cand = base
+        idx = 2
+        while cand in used_ids:
+            cand = f"{base}_{idx}"
+            idx += 1
+        used_ids.add(cand)
+        return cand
+
+    grad_ids: dict[int, str] = {}
+    grad_defs: list[str] = []
+    clip_ids: dict[int, str] = {}
+    clip_defs: list[str] = []
+
+    def collect_defs(it) -> None:
+        if isinstance(it, VectorGroup):
+            for sub in it.items:
+                collect_defs(sub)
+        elif isinstance(it, ClipGroup):
+            ck = id(it)
+            if ck not in clip_ids:
+                cid = unique_id(it.name or "Clip", "Clip")
+                clip_ids[ck] = cid
+                cd = _segs_to_svg_d(it.clip_segs)
+                rule_attr = ' clip-rule="evenodd"' if it.fill_rule == "evenodd" else ""
+                clip_defs.append(f'    <clipPath id="{cid}"><path d="{cd}"{rule_attr}/></clipPath>')
+            for sub in it.items:
+                collect_defs(sub)
+        elif isinstance(it, VectorShape) and isinstance(it.fill, dict):
+            gk = id(it.fill)
+            if gk not in grad_ids:
+                gid = unique_id(f"Grad_{len(grad_ids) + 1}", "Grad")
+                grad_ids[gk] = gid
+                stops_xml = "".join(
+                    f'<stop offset="{t * 100.0:.2f}%" stop-color="{_xml_escape(col.upper())}"/>'
+                    for t, col in sorted(it.fill["stops"], key=lambda s: s[0])
+                )
+                if it.fill["type"] == "linear":
+                    grad_defs.append(
+                        f'    <linearGradient id="{gid}" gradientUnits="userSpaceOnUse" '
+                        f'x1="{it.fill["x0"]:.3f}" y1="{it.fill["y0"]:.3f}" '
+                        f'x2="{it.fill["x1"]:.3f}" y2="{it.fill["y1"]:.3f}">{stops_xml}</linearGradient>'
+                    )
+                else:
+                    grad_defs.append(
+                        f'    <radialGradient id="{gid}" gradientUnits="userSpaceOnUse" '
+                        f'cx="{it.fill["cx"]:.3f}" cy="{it.fill["cy"]:.3f}" r="{it.fill["r"]:.3f}" '
+                        f'fx="{it.fill["fx"]:.3f}" fy="{it.fill["fy"]:.3f}">{stops_xml}</radialGradient>'
+                    )
+
+    for lyr in scene.ordered_layers():
+        if not lyr.items:
+            continue
+        for it in lyr.items:
+            collect_defs(it)
+
+    art_clip_id = None
+    if scene.is_pattern:
+        art_clip_id = unique_id("Artboard_Clip", "Artboard_Clip")
+        clip_defs.insert(0, f'    <clipPath id="{art_clip_id}"><rect x="0" y="0" width="{w:.3f}" height="{h:.3f}"/></clipPath>')
+
+    def emit_item(it, indent: str, out_lines: list[str]) -> None:
+        if isinstance(it, VectorGroup):
+            gid = unique_id(it.name or "Group", "Group")
+            out_lines.append(f'{indent}<g id="{_xml_escape(gid)}">')
+            for sub in it.items:
+                emit_item(sub, indent + "  ", out_lines)
+            out_lines.append(f"{indent}</g>")
+            return
+
+        if isinstance(it, ClipGroup):
+            cid = clip_ids[id(it)]
+            gid = unique_id(it.name or "ClipGroup", "ClipGroup")
+            out_lines.append(f'{indent}<g id="{_xml_escape(gid)}" clip-path="url(#{cid})">')
+            for sub in it.items:
+                emit_item(sub, indent + "  ", out_lines)
+            out_lines.append(f"{indent}</g>")
+            return
+
+        assert isinstance(it, VectorShape)
+        if not it.segs:
+            return
+        d_str = _segs_to_svg_d(it.segs)
+        attrs: list[str] = []
+        if it.name:
+            attrs.append(f'id="{_xml_escape(unique_id(it.name, "Path"))}"')
+        attrs.append(f'd="{d_str}"')
+        if it.fill is None:
+            attrs.append('fill="none"')
+        elif isinstance(it.fill, dict):
+            attrs.append(f'fill="url(#{grad_ids[id(it.fill)]})"')
+        else:
+            attrs.append(f'fill="{_xml_escape(str(it.fill).upper())}"')
+        if it.fill_rule == "evenodd" and it.fill is not None:
+            attrs.append('fill-rule="evenodd"')
+
+        if it.stroke is not None and it.stroke_width > 0:
+            attrs.append(f'stroke="{_xml_escape(str(it.stroke).upper())}"')
+            attrs.append(f'stroke-width="{it.stroke_width:.3f}"')
+            if it.linecap:
+                attrs.append(f'stroke-linecap="{_xml_escape(it.linecap)}"')
+            if it.linejoin:
+                attrs.append(f'stroke-linejoin="{_xml_escape(it.linejoin)}"')
+            if it.dasharray:
+                dash_str = " ".join(f"{v:.3f}" for v in it.dasharray)
+                attrs.append(f'stroke-dasharray="{dash_str}"')
+        else:
+            attrs.append('stroke="none"')
+
+        out_lines.append(f'{indent}<path {" ".join(attrs)}/>')
+
+    svg_lines: list[str] = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w:.3f} {h:.3f}" width="{int(round(w))}pt" height="{int(round(h))}pt">',
+    ]
+    if grad_defs or clip_defs:
+        svg_lines.append("  <defs>")
+        svg_lines.extend(grad_defs)
+        svg_lines.extend(clip_defs)
+        svg_lines.append("  </defs>")
+
+    base_indent = "    " if art_clip_id else "  "
+    if art_clip_id:
+        svg_lines.append(f'  <g id="Pattern_Tile" clip-path="url(#{art_clip_id})">')
+
+    for lyr in scene.ordered_layers():
+        if not lyr.items:
+            continue
+        lid = unique_id(lyr.name or "Layer", "Layer")
+        svg_lines.append(f'{base_indent}<g id="{_xml_escape(lid)}">')
+        for it in lyr.items:
+            emit_item(it, base_indent + "  ", svg_lines)
+        svg_lines.append(f"{base_indent}</g>")
+
+    if art_clip_id:
+        svg_lines.append("  </g>")
+    svg_lines.append("</svg>")
+
+    svg_text = "\n".join(svg_lines) + "\n"
+    ET.fromstring(svg_text)
+    svg_path.parent.mkdir(parents=True, exist_ok=True)
+    svg_path.write_text(svg_text, encoding="utf-8")
+    return svg_path
+
+
 def write_eps(scene: VectorScene, eps_path: Path) -> Path:
     w, h = scene.width, scene.height
     wi, hi = int(math.ceil(w)), int(math.ceil(h))
@@ -189,7 +359,7 @@ def write_eps(scene: VectorScene, eps_path: Path) -> Path:
         "%%LanguageLevel: 2",
         "%%DocumentData: Clean7Bit",
         f"%%Title: {scene.name}",
-        "%%Creator: EPS-Maker-AI Pure Vector Engine",
+        "%%Creator: Vector-Generator-AI Pure Vector Engine",
         "%AI9_PrintingDataBegin",
         "% DocumentUnits: pt",
         "% TargetResolution: 300 PPI",
@@ -692,7 +862,7 @@ def export_eps_and_preview(
     strict_min_shapes: int = 12,
     enforce_4k_pt: bool = True,
 ) -> tuple[Path, Path]:
-    """Validate microstock compliance, enforce 4K pt + 300 PPI standard, export .eps and PNG thumbnail."""
+    """Validate microstock compliance, enforce 4K pt + 300 PPI standard, export twin .svg + .eps and PNG preview."""
     scene.validate(strict_min_shapes=strict_min_shapes)
     if enforce_4k_pt:
         scene.ensure_4k_pt(3840.0)
@@ -702,6 +872,7 @@ def export_eps_and_preview(
     out_p.mkdir(parents=True, exist_ok=True)
     name_slug = (slug or scene.name).strip().lower().replace(" ", "_")
 
+    svg_file = write_svg(scene, out_p / f"{name_slug}.svg")
     eps_file = write_eps(scene, out_p / f"{name_slug}.eps")
     prev_file = out_p / f"{name_slug}_preview.png"
     proof_p = Path(tiled_proof_path) if tiled_proof_path else (out_p.parent / f"{name_slug}_tiled_proof.png" if scene.is_pattern else None)
@@ -712,9 +883,12 @@ def export_eps_and_preview(
         dpi_info = im.info.get("dpi", (300, 300))
 
     print(
-        f"[ok] Exported EPS: {eps_file} ({eps_file.stat().st_size} bytes) | "
+        f"[ok] Exported SVG+EPS: {svg_file.name} ({svg_file.stat().st_size}B) & {eps_file.name} ({eps_file.stat().st_size}B) | "
         f"artboard={int(round(scene.width))}x{int(round(scene.height))}pt | "
         f"preview={pw}x{ph}px @ {int(round(dpi_info[0]))} PPI | "
         f"shapes={shapes} | cubic_beziers={curves}"
     )
     return eps_file, prev_file
+
+
+export_vector_and_preview = export_eps_and_preview

@@ -1,17 +1,15 @@
-# EPS Maker AI — Agent Operating Guide
+# Vector Generator AI (`SVG + EPS`) — Agent Operating Guide
 
-This workspace contains the pure-vector **EPS Maker AI** engine for generating commercial Microstock-ready `.eps` (`EPSF-3.0`) files cleanly and token-efficiently.
+This workspace powers **Vector Generator AI** for producing matching commercial **`.svg` + `.eps` (`EPSF-3.0`)** microstock vector pairs (`4K pt` artboard, pure Cubic Bezier paths, zero raster/alpha/blur/unoutlined fonts).
 
 ## Mandatory Skill Modules
-Read all three files before executing any job:
-1. `skill/vector_architecture.md` — Full Cubic Bézier curves (`PathBuilder`, `.smooth(..., (x, y, "corner"))`, exact SVG `d`), 5-layer hierarchy (`Layer_0_Background` .. `Layer_4_Foreground_Details`), `5–15px` anti-gap tucking, `cel_palette`, opaque `shfill` gradients, and automated anti-reject checks.
-2. `skill/pattern_and_isometric.md` — `SeamlessTile` 9-way toroidal wrapping (including strict periodic background curve rules), `IsoScene` 30° Z-sort + Bézier overlays, `radial_repeat`, and `mirror_x` / `mirror_y`.
-3. `skill/workflow_and_schedule.md` — Google Drive auto-setup, 3-mode priority (`01_Wajib_Mirip` -> `02_Referensi_Gaya` -> Balanced `AUTO MESIN` reading ONLY newest 15–30 `MESIN_` entries), flat design market-trend rotation (`ObjectIso`, `Pattern`, `Backdrop`, `BannerFeed`), visual QA rules, and direct `.eps`-only Drive upload.
+Read all three before running a job:
+1. `skill/vector_architecture.md` — Default **Lineless Cel-Shaded Vector** aesthetic (`stroke=None`), `PathBuilder`, `.smooth(..., (x, y, "corner"))`, named `<g>` groups (`VectorGroup`), `5–15px` anti-gap tucking, `photo_placeholder(...)` checkerboard slots for IG Feeds, & microstock guards.
+2. `skill/pattern_and_isometric.md` — Rules for `AUTO MESIN` categories (`CutoutObject` on `#FFFFFF` vs `FullDesign`: `SeamlessPattern` + `FeedIG`), plus `SeamlessTile`, `IsoScene`, `radial_repeat`, and `mirror_x`.
+3. `skill/workflow_and_schedule.md` — Drive workflow (`Vector Generator` / fallback `EPS Maker AI` -> `01_Wajib_Mirip`, `02_Referensi_Gaya`, `Hasil Vector/<Hari>, DD-MM-YYYY`, `Sudah Dieksekusi`), mandatory `work/concept_ref.png` generation BEFORE coding, 15–30 `MESIN_` history query, visual QA, & twin `.svg` + `.eps` upload (NO ZIP).
 
-## Command Hygiene & Deliverable Contract
-- **4K `pt` + `300 PPI` QA**: Any aspect ratio (`VectorScene.from_ratio(...)` or any design dimensions) exports `.eps` normalized to **4K long-edge in PostScript `pt` (`3840 pt`)** with dual-stream `%AI9_DataStream` named layers/groups, plus `_preview.png` (`3840 px @ 300 PPI`) for local visual QA.
-- **No inline execution / chaining**: Never run `python3 -c`, multiline terminal blocks, or `&&`/`;` command chains.
-- Write `work/eps_job.py` (defining `SLUG`, `OUT_DIR`, `build()` or `scene`), then invoke:
-  `python3 scripts/run_eps.py work/eps_job.py`
-- Visually inspect `output/<slug>/<slug>_preview.png` (and `work/<slug>_tiled_proof.png` for seamless patterns) before uploading.
-- **EPS-ONLY DIRECT DRIVE UPLOAD (NO ZIP, NO SUBFOLDERS, NO CHAT ATTACHMENT)**: Upload ONLY `<slug>.eps` directly inside `EPS Maker AI / Hasil EPS / <Hari>, DD-MM-YYYY/`, archive reference OR write `MESIN_<Category>_<Ratio>_<slug>.txt` into `Sudah Dieksekusi`, and report concisely in chat.
+## Command & Deliverable Rules
+- Never run inline `python3 -c`, multiline shell chains, `&&`, or `;`.
+- Write `work/vector_job.py` and run `python3 scripts/run_vector.py work/vector_job.py` (or pass a `.svg` file directly).
+- Inspect `output/<slug>/<slug>_preview.png` (and `work/<slug>_tiled_proof.png` for patterns) against `work/concept_ref.png` before uploading.
+- Upload ONLY twin **`<slug>.svg` + `<slug>.eps`** (identical filename stems, zero ZIP, zero subfolders, zero chat attachment) to `Hasil Vector / <Hari>, DD-MM-YYYY/`, archive to `Sudah Dieksekusi`, and keep chat reply ultra-short.

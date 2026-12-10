@@ -1,4 +1,4 @@
-name: Verify EPS Maker Linux Pipeline
+name: Verify Vector Generator Linux Pipeline (SVG + EPS)
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  test-linux:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -25,10 +25,11 @@ jobs:
       - name: Syntax check all Python modules
         run: python3 -m py_compile engine/*.py scripts/*.py
 
-      - name: Run full Linux smoke test (Bezier + Seamless 4K pt + 300 PPI Preview + Ratio 16:9 + No ZIP)
+      - name: Verify Twin SVG + EPS Exports (Pattern, FeedIG Checkerboard, CutoutObject)
         run: |
-          mkdir -p /tmp/eps_test
-          cat > /tmp/eps_test/job_pattern.py <<'EOF'
+          mkdir -p /tmp/vec_test
+
+          cat > /tmp/vec_test/job_pattern.py <<'EOF'
           from engine import VectorScene, SeamlessTile, Motif, PathBuilder, cel_palette, radial_repeat, export_eps_and_preview
 
           scene = VectorScene(500, 500, name="botanical_test", is_pattern=True)
@@ -37,15 +38,15 @@ jobs:
           leaf_pal = cel_palette("#2E8B57")
           flower_pal = cel_palette("#F472B6")
 
-          hero = Motif("LotusLeaf")
+          hero = Motif("LotusFlower")
           petal = PathBuilder().smooth([
               (0, -65, "corner"), (28, -32), (24, 15), (0, 55, "corner"), (-24, 15), (-28, -32)
           ], closed=True, tension=0.38)
           petal_m = Motif("Petal")
-          petal_m.path(petal, fill=flower_pal["base"], stroke=flower_pal["outline"], stroke_width=2.5)
+          petal_m.path(petal, fill=flower_pal["base"], stroke=None)
           petal_m.smooth([(0, -52, "corner"), (14, -22), (8, 28, "corner")], closed=False, stroke=flower_pal["light"], stroke_width=2.5)
           radial_repeat(hero, petal_m, 0, 0, count=6, radius=24)
-          hero.circle(0, 0, 18, fill="#FBBF24", stroke=flower_pal["outline"], stroke_width=2.5)
+          hero.circle(0, 0, 18, fill="#FBBF24")
 
           filler = Motif("LeafDot")
           filler.smooth([(0, -18, "corner"), (12, -2), (0, 18, "corner"), (-12, -2)], closed=True, fill=leaf_pal["base"])
@@ -54,24 +55,27 @@ jobs:
           tile.place_brick(tile.filler_layer, filler, cols=4, rows=4, scale=1.0, jitter_rot=25, seed=9)
 
           def build():
-              return export_eps_and_preview(scene, out_dir="/tmp/eps_test/out_pat", slug="botanical_test", tiled_proof_path="/tmp/eps_test/tiled.png")
+              return export_eps_and_preview(scene, out_dir="/tmp/vec_test/out_pat", slug="botanical_test", tiled_proof_path="/tmp/vec_test/tiled.png")
           EOF
-          python3 scripts/run_eps.py /tmp/eps_test/job_pattern.py
-          python3 -c "from pathlib import Path; from PIL import Image; eps=Path('/tmp/eps_test/out_pat/botanical_test.eps').read_text(); assert '%%BoundingBox: 0 0 3840 3840' in eps; im=Image.open('/tmp/eps_test/out_pat/botanical_test_preview.png'); print('PAT:', im.size, im.info.get('dpi')); assert im.size == (3840, 3840) and round(im.info['dpi'][0]) == 300"
+          python3 scripts/run_vector.py /tmp/vec_test/job_pattern.py
+          python3 -c "import xml.etree.ElementTree as ET; from pathlib import Path; from PIL import Image; eps=Path('/tmp/vec_test/out_pat/botanical_test.eps').read_text(); svg=Path('/tmp/vec_test/out_pat/botanical_test.svg').read_text(); assert '%%BoundingBox: 0 0 3840 3840' in eps; ET.fromstring(svg); assert 'id=\"Pattern_Tile\"' in svg; im=Image.open('/tmp/vec_test/out_pat/botanical_test_preview.png'); print('PAT SVG+EPS:', im.size, im.info.get('dpi')); assert im.size == (3840, 3840) and round(im.info['dpi'][0]) == 300"
 
-          cat > /tmp/eps_test/job_ratio.py <<'EOF'
-          from engine import VectorScene, IsoScene, PathBuilder, export_eps_and_preview
-          scene = VectorScene.from_ratio("16:9", name="ratio_test")
-          scene.layer("Layer_0_Background").rect(0, 0, scene.width, scene.height, fill="#0F172A")
-          iso = IsoScene(scene, 1920, 1180, unit_px=155.0)
-          for i in range(4):
-              iso.box(-2.0 + i * 0.9, -1.0, 0.0, 0.75, 0.75, 0.8 + i * 0.35, "#38BDF8", outline="#0284C7", stroke_width=4.0)
-          lyr = iso.flush()
-          lyr.smooth([(900, 1450), (1500, 1100), (2350, 1120), (2940, 820)], closed=False, stroke="#FBBF24", stroke_width=10)
-          for k in range(8):
-              lyr.circle(420 + k * 420, 320, 36, fill="#34D399")
+          cat > /tmp/vec_test/job_feed_ig.py <<'EOF'
+          from engine import VectorScene, cel_palette, export_vector_and_preview
+          scene = VectorScene.from_ratio("4:5", name="feed_ig_test")
+          pal = cel_palette("#0EA5E9")
+          bg = scene.layer("Layer_0_Background")
+          bg.rect(0, 0, scene.width, scene.height, fill="#F8FAFC")
+          acc = scene.layer("Layer_1_Back_Accents")
+          acc.smooth([(0, 0), (scene.width, 0), (scene.width, 620), (1500, 480), (0, 740)], closed=True, fill=pal["light"])
+          main = scene.layer("Layer_3_Main_Subject")
+          main.photo_placeholder(240, 420, scene.width - 480, 2100, rx=90, obscured=True)
+          fg = scene.layer("Layer_4_Foreground_Details")
+          with fg.group("Bottom_Banner") as g:
+              g.rect(240, 2720, scene.width - 480, 740, rx=64, fill=pal["base"])
+              g.text_outline("NEW DROP", "fonts/Fredoka-Bold.ttf", scene.width / 2, 3140, size=180, fill="#FFFFFF", align="center")
           def build():
-              return export_eps_and_preview(scene, out_dir="/tmp/eps_test/out_ratio", slug="ratio_test")
+              return export_vector_and_preview(scene, out_dir="/tmp/vec_test/out_feed", slug="feed_ig_test")
           EOF
-          python3 scripts/run_eps.py /tmp/eps_test/job_ratio.py
-          python3 -c "import base64, zlib; from pathlib import Path; from PIL import Image; eps_b=Path('/tmp/eps_test/out_ratio/ratio_test.eps').read_bytes(); eps=eps_b.decode('ascii'); assert '%%BoundingBox: 0 0 3840 2160' in eps; idx=eps_b.find(b'%AI9_DataStream'); ds=eps_b.find(b'~>', idx); b85=b''.join(l[1:] for l in eps_b[idx:ds+2].splitlines()[1:] if l.startswith(b'%')).rstrip(b'~>'); ai=zlib.decompress(base64.a85decode(b85, adobe=False)).decode('ascii'); assert '(Layer_3_Main_Subject) Ln' in ai and '(IsoBox_1)' in ai; im=Image.open('/tmp/eps_test/out_ratio/ratio_test_preview.png'); print('16:9+AI9:', im.size, im.info.get('dpi')); assert im.size == (3840, 2160) and round(im.info['dpi'][0]) == 300"
+          python3 scripts/run_vector.py /tmp/vec_test/job_feed_ig.py
+          python3 -c "import base64, zlib, xml.etree.ElementTree as ET; from pathlib import Path; from PIL import Image; eps_b=Path('/tmp/vec_test/out_feed/feed_ig_test.eps').read_bytes(); svg=Path('/tmp/vec_test/out_feed/feed_ig_test.svg').read_text(); assert '%%BoundingBox: 0 0 3072 3840' in eps_b.decode('ascii'); ET.fromstring(svg); assert 'id=\"Photo_Placeholder_Frame\"' in svg and 'id=\"Placeholder_Text_Guide\"' in svg; im=Image.open('/tmp/vec_test/out_feed/feed_ig_test_preview.png'); print('FEED SVG+EPS:', im.size, im.info.get('dpi')); assert im.size == (3072, 3840) and round(im.info['dpi'][0]) == 300"

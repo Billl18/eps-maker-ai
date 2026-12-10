@@ -398,7 +398,10 @@ class VectorContainer:
         """Convert text string using fontTools TTF into pure vector Bezier outline compound path."""
         from .svg_path import _svg_arc_to_cubic  # noqa
 
-        tt = TTFont(str(font_path))
+        fp = Path(font_path)
+        if not fp.is_file():
+            fp = Path(__file__).resolve().parent.parent / font_path
+        tt = TTFont(str(fp))
         cmap = tt.getBestCmap() or {}
         hmtx = tt["hmtx"]
         gset = tt.getGlyphSet()
@@ -490,11 +493,86 @@ class VectorContainer:
         kw.setdefault("fill_rule", "evenodd")
         return self.add_shape(VectorShape(all_segs, fill=fill, **kw))
 
+    def photo_placeholder(
+        self,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        *,
+        rx: float = 0.0,
+        cell_size: float | None = None,
+        light_hex: str = "#FFFFFF",
+        dark_hex: str = "#E2E8F0",
+        name: str = "Photo_Placeholder_Frame",
+        border_stroke: str | None = None,
+        border_width: float = 4.0,
+        obscured: bool = False,
+        label_text: str = "PLACE IMAGE",
+        font_path: str | Path = "fonts/Nunito-Bold.ttf",
+    ) -> VectorGroup:
+        """Build a clean vector checkerboard photo placeholder (IG Feed / template input area)."""
+        validate_solid_hex(light_hex)
+        validate_solid_hex(dark_hex)
+        if border_stroke is not None:
+            validate_solid_hex(border_stroke)
+
+        w = float(w)
+        h = float(h)
+        x = float(x)
+        y = float(y)
+        cell = float(cell_size) if cell_size else max(24.0, min(w, h) / 12.0)
+
+        with self.group(name) as pg:
+            clip_segs = _rect_segs(x, y, w, h, rx, rx)
+
+            def _fill_grid(c: "VectorContainer"):
+                c.rect(x, y, w, h, fill=light_hex, name="Checker_Base")
+                cols = max(1, int(math.ceil(w / cell)))
+                rows = max(1, int(math.ceil(h / cell)))
+                for row in range(rows):
+                    cy = y + row * cell
+                    ch = min(cell, (y + h) - cy)
+                    if ch <= 0.01:
+                        continue
+                    for col in range(cols):
+                        if (row + col) % 2 == 1:
+                            cx = x + col * cell
+                            cw = min(cell, (x + w) - cx)
+                            if cw > 0.01:
+                                c.rect(cx, cy, cw, ch, fill=dark_hex)
+
+            pg.clip_area(clip_segs, fn=_fill_grid, name="Photo_Slot_Checkerboard")
+            if border_stroke and border_width > 0:
+                pg.rect(x, y, w, h, rx=rx, fill=None, stroke=border_stroke, stroke_width=border_width, name="Photo_Slot_Border")
+
+            # Add readable outlined guide text ONLY when overlapping decorations might obscure slot clarity
+            if obscured and label_text.strip():
+                with pg.group("Placeholder_Text_Guide") as tg:
+                    badge_w = min(w * 0.72, max(cell * 5.0, len(label_text) * cell * 0.62 + cell * 1.4))
+                    badge_h = max(cell * 1.4, min(h * 0.22, cell * 2.1))
+                    bx = x + (w - badge_w) / 2.0
+                    by = y + (h - badge_h) / 2.0
+                    tg.rect(bx, by, badge_w, badge_h, rx=badge_h * 0.5, fill="#1E293B", name="Guide_Pill")
+                    font_size = badge_h * 0.44
+                    tg.text_outline(
+                        label_text.strip(),
+                        font_path,
+                        x + w / 2.0,
+                        y + h / 2.0 + font_size * 0.34,
+                        size=font_size,
+                        fill="#FFFFFF",
+                        align="center",
+                        name="Guide_Label",
+                    )
+        return pg.group_obj
+
 
 class _ClipCtx(VectorContainer):
     def __init__(self, clip_segs: list[Seg], name: str = "Clip"):
         super().__init__(name)
         self.group = ClipGroup(clip_segs=clip_segs, name=name)
+        self.items = self.group.items
 
     def add_shape(self, shape: VectorShape) -> VectorShape:
         validate_solid_hex(shape.fill)
@@ -853,29 +931,30 @@ def parse_svg_string(svg_text: str) -> VectorScene:
                 cur_style[k] = el.attrib[k]
 
         clip_attr = el.get("clip-path")
-        dst = target
-        if clip_attr and clip_attr.startswith("url(#"):
-            cid = clip_attr[5:-1]
-            if cid in clip_map:
-                clip_grp = target.clip_area(transform_segs(clip_map[cid], cur_m), name=cid)
-                def make_clip_dst(cg):
-                    class _W(VectorContainer):
-                        def add_shape(self, sh):
-                            validate_solid_hex(sh.fill)
-                            validate_solid_hex(sh.stroke)
-                            cg.items.append(sh)
-                            return sh
-                    return _W(cg.name)
-                dst = make_clip_dst(clip_grp)
+        has_valid_clip = bool(clip_attr and clip_attr.startswith("url(#") and clip_attr[5:-1] in clip_map)
+
+        def make_clip_dst(base_target, cid_name: str, g_name: str):
+            clip_grp = base_target.clip_area(transform_segs(clip_map[cid_name], cur_m), name=g_name or cid_name)
+            w_ctx = VectorContainer(clip_grp.name)
+            w_ctx.items = clip_grp.items
+            return w_ctx
 
         if t == "g":
+            gid = el.get("id") or "Layer"
             if target is root_dummy:
-                layer_dst = scene.layer(el.get("id", "Layer"))
+                base_layer = scene.layer(gid)
+                layer_dst = make_clip_dst(base_layer, clip_attr[5:-1], gid) if has_valid_clip else base_layer
             else:
-                layer_dst = dst.group(el.get("id") or "Group")
+                if has_valid_clip:
+                    layer_dst = make_clip_dst(target, clip_attr[5:-1], gid)
+                else:
+                    layer_dst = target.group(gid)
             for ch in el:
                 walk(ch, layer_dst, cur_m, cur_style)
-        elif t == "use":
+            return
+
+        dst = make_clip_dst(target, clip_attr[5:-1], el.get("id") or clip_attr[5:-1]) if has_valid_clip else target
+        if t == "use":
             href = el.get("href") or el.get("{http://www.w3.org/1999/xlink}href") or ""
             uid = href.lstrip("#")
             ref = defs_map.get(uid)

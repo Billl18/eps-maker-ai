@@ -14,7 +14,7 @@ from .vector_dsl import (
     mirror_y,
     parse_svg_string,
 )
-from .eps_exporter import export_eps_and_preview
+from .eps_exporter import export_eps_and_preview, export_vector_and_preview, write_svg, write_eps
 
 __all__ = [
     "VectorScene",
@@ -32,4 +32,7 @@ __all__ = [
     "mirror_y",
     "parse_svg_string",
     "export_eps_and_preview",
+    "export_vector_and_preview",
+    "write_svg",
+    "write_eps",
 ]

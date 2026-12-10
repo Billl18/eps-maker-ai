@@ -39,12 +39,21 @@ def verify_deliverables_dir(eps_path: Path) -> None:
     files = [p.name for p in sorted(folder.iterdir()) if p.is_file() and not p.name.startswith(".")]
     dirs = [p.name for p in sorted(folder.iterdir()) if p.is_dir()]
     eps_files = [f for f in files if f.lower().endswith(".eps")]
+    svg_files = [f for f in files if f.lower().endswith(".svg")]
     png_files = [f for f in files if f.lower().endswith(".png")]
-    if dirs or len(eps_files) != 1 or len(png_files) != 1 or len(files) != 2:
+    if (
+        dirs
+        or len(eps_files) != 1
+        or len(svg_files) != 1
+        or len(png_files) != 1
+        or len(files) != 3
+        or Path(eps_files[0]).stem != Path(svg_files[0]).stem
+    ):
         raise RuntimeError(
-            f"Folder output wajib berisi TEPAT 1 .eps + 1 thumbnail .png tanpa subfolder/file lain, ditemukan files={files}, dirs={dirs}"
+            f"Folder output wajib berisi TEPAT 1 .svg + 1 .eps bernama sama + 1 _preview.png tanpa subfolder, "
+            f"ditemukan files={files}, dirs={dirs}"
         )
-    print(f"[ok] Deliverables clean (no ZIP, 1 EPS + 1 PNG): {files}")
+    print(f"[ok] Deliverables clean (twin SVG+EPS + 1 preview PNG, no ZIP): {files}")
 
 
 def run_py_job(job_path: Path, args_out: str | None, args_slug: str | None) -> int:

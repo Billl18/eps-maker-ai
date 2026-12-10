@@ -1,67 +1,72 @@
-# Workflow Otonom Drive, 3-Mode Prioritas, & Pengiriman Langsung `.eps`
+# Workflow Otonom Vector Generator AI (`SVG + EPS`), Referensi Visual Wajib, & Upload Drive
 
-Aturan eksekusi *EPS Maker AI* di Mode "Tugas" Gemini Web App (**tanpa jadwal hari di prompt** — mengikuti jadwal Mode Tugas apa pun, hemat token dengan `MESIN_`, 4K `pt`, & upload **langsung `.eps` saja**).
+Aturan eksekusi **Vector Generator AI** di Mode "Tugas" Gemini Web App (**tanpa jadwal hari di prompt**, hemat token dengan `MESIN_`, gambar konsep `work/concept_ref.png` wajib sebelum coding, output kembar `.svg` + `.eps` bernama identik ke `Hasil Vector / <Hari>, DD-MM-YYYY/`).
 
 ---
 
 ## 0. LARANGAN PERINTAH ANTI-POPUP (WAJIB DIPATUHI!)
 - **DILARANG** menjalankan `python3 -c "..."`, perintah bash multi-baris, chaining (`&&`, `;`, `||`), atau script ad-hoc tambahan.
-- **WAJIB** menulis 1 file job Python bersih `work/eps_job.py` (atau `work/artwork.svg`), lalu mengeksekusi **1 perintah statis saja**:
-  `python3 scripts/run_eps.py work/eps_job.py`
+- **WAJIB** menulis 1 file job Python `work/vector_job.py` (atau `work/artwork.svg`), lalu mengeksekusi **1 perintah statis saja**:
+  `python3 scripts/run_vector.py work/vector_job.py` *(atau `scripts/run_eps.py`)*
 
 ---
 
-## 1. AUTO-CREATE FOLDER GOOGLE DRIVE (TANPA DUPLIKAT)
-Cari dulu folder **`EPS Maker AI`** di Google Drive (buat bila belum ada, **jangan pernah duplikat**), lalu cek & buat hanya yang belum ada:
-1. **`01_Wajib_Mirip`** *(Prioritas #1 FIFO — gambar target yang wajib dibuat ulang semirip mungkin secara vektor)*
-2. **`02_Referensi_Gaya`** *(Prioritas #2 FIFO — inspirasi gaya/palet ~60%, subjek baru — cek juga `Referensi EPS` lama bila terisi)*
-3. **`Hasil EPS`** *(berisi folder tanggal WIB `<Hari>, DD-MM-YYYY`)*
+## 1. AUTO-CREATE FOLDER GOOGLE DRIVE (ANTI-DUPLIKAT)
+Cari folder utama **`Vector Generator`** di Google Drive *(jika belum ada, cek juga nama lama **`EPS Maker AI`** — kalau ada pakai itu dan ubah/pastikan subfolder **`Hasil Vector`**, kalau keduanya tidak ada baru buat `Vector Generator` tanpa duplikat!)*.
+Pastikan 4 subfolder persis tersedia (buat hanya yang belum ada):
+1. **`01_Wajib_Mirip`** *(Prioritas #1 FIFO — rekonstruksi vektor ~85–95% ikut gambar referensi)*
+2. **`02_Referensi_Gaya`** *(Prioritas #2 FIFO — serap gaya/mood ~60% + ide baru ~40%; cek juga `Referensi EPS` lama bila terisi)*
+3. **`Hasil Vector`** *(berisi folder tanggal WIB `<Hari>, DD-MM-YYYY`)*
 4. **`Sudah Dieksekusi`** *(arsip gambar sumber + file penanda **`MESIN_`** dari Mode Auto)*
 
 ---
 
-## 2. ALUR 3-MODE & TOKEN-SAVING `AUTO MESIN`
+## 2. ALUR 3-MODE PRIORITAS & `AUTO MESIN` FOKUS 2 TIPE
 
 ```text
 Cek "01_Wajib_Mirip" (Ada gambar?)
- ├── ADA  ──▶ Ambil 1 gambar PALING LAMA (FIFO) ──▶ MODE 1: WAJIB MIRIP (~85-95% tiru vektornya)
+ ├── ADA  ──▶ FIFO (1 tertua) ──▶ MODE 1: Ikuti gambar referensi secara setia (~85-95%), bebas kategori
  └── KOSONG ──▶ Cek "02_Referensi_Gaya" (atau "Referensi EPS" lama)
-                 ├── ADA  ──▶ Ambil 1 gambar PALING LAMA (FIFO) ──▶ MODE 2: REFERENSI (~60% gaya, subjek baru)
+                 ├── ADA  ──▶ FIFO (1 tertua) ──▶ MODE 2: Serap ~60% gaya referensi + konsep baru, bebas kategori
                  └── KOSONG (Keduanya kosong!) ──▶ MODE 3: AUTO MESIN (Tetap Jalan Terus!)
-                                                     • Query HANYA 15-30 file "MESIN_" terbaru di "Sudah Dieksekusi"
-                                                     • Balanced Random + Tren Pasar Flat Design
-                                                     • Langsung bangun 1 .eps jadi!
+                                                     • Baca HANYA 15-30 nama "MESIN_" terbaru di "Sudah Dieksekusi"
+                                                     • Fokus 2 Tipe saja (Least-Used + Anti-Streak):
+                                                       1) CutoutObject (~50%) — Objek lineless latar putih #FFFFFF
+                                                       2) FullDesign (~50%): SeamlessPattern (~25%) & FeedIG (~25%)
 ```
 
-### Aturan Detail Setiap Mode:
-1. **Mode 1 (`01_Wajib_Mirip`)**: Analisis komposisi, pose, objek, palet, dan detail lekukan Bézier gambar referensi; rekonstruksi menjadi karya `.eps` murni yang **semirip mungkin (~85–95%)** dengan referensi (buang watermark/merek pihak ke-3 jika ada), lalu **pindahkan gambar ke `Sudah Dieksekusi`**.
-2. **Mode 2 (`02_Referensi_Gaya`)**: Ambil ~60% suasana gaya, kurva, & keharmonisan warna, lalu ciptakan subjek/adegan vektor baru yang segar, kemudian **pindahkan gambar ke `Sudah Dieksekusi`**.
-3. **Mode 3 (`AUTO MESIN` — Hemat Token & Ikut Tren Pasar)**:
-   - **Query Ringan (15–30 File `MESIN_` Saja)**: Di `Sudah Dieksekusi`, filter **HANYA** `name contains 'MESIN_'` diurutkan `createdTime desc`, batas **`25` nama file terakhir** (`fields: id, name`). Jangan baca file gambar referensi lama agar token sangat hemat!
-   - **Algoritma Kategori Seimbang (*Least-Used + Anti-Streak*)**:
-     Hitung kemunculan kategori di 15–25 hasil `MESIN_` terakhir, blokir 1–2 kategori yang baru saja dipakai, lalu pilih kategori yang **paling sedikit** dengan bobot & gaya flat design pasar:
-     - **`ObjectIso` (40%)**: Isolated Flat Object / Character / 30° Isometric Tech Scene (`1:1` atau `4:3`) dengan `VectorGroup` rapi per objek — aset Microstock paling laris!
-     - **`Pattern` (25%)**: Seamless Surface Pattern (`SeamlessTile`, `1:1`) — wajib lolos `2×2` tiled proof tanpa seam.
-     - **`Backdrop` (20%)**: Scenic Flat Nature / Eco / Abstract Fluid Wave Background (`16:9` atau `3:2`).
-     - **`BannerFeed` (15%)**: Web Promo Banner / IG Feed Vector Template *Minimal Text* (`16:9` atau `4:5`) memakai headline singkat `text_outline` (1–3 kata) + ruang kosong luas agar mudah dipakai pembeli.
-   - **Isi Tema (Evergreen + Tren Flat Design Aktif)**: Padukan tema *evergreen* sepanjang tahun + tren flat design / musiman H-30..60 hari ke depan (pastikan subjek & palet tidak sama dengan 15–25 `MESIN_` terakhir).
+### Rincian Mode `AUTO MESIN`:
+- **Query Ringan:** Filter **`name contains 'MESIN_'`**, `orderBy createdTime desc`, ambil **maksimal `25–30` nama file terakhir** (`fields: id, name`). Jangan baca file lama atau gambar lama!
+- **Algoritma Kategori Seimbang (HANYA 2 Tipe Ini saat Auto):**
+  1. **`CutoutObject` (~50%)**: Objek / ilustrasi *Lineless Cel-Shaded Flat Vector* (tanpa outline komik!) di atas latar `#FFFFFF` bersih, semua bagian terbungkus `VectorGroup` siap *cutout* (`1:1` atau `4:3`).
+  2. **`FullDesign` (~50% dibagi merata)**:
+     - **`SeamlessPattern` (~25%)**: Background pattern seamless penuh (`SeamlessTile`, `1:1`).
+     - **`FeedIG` (~25%)**: IG Feed Template siap input foto (`4:5` atau `1:1`) dengan area kotak catur (`photo_placeholder(..., obscured=...)` — tanpa teks bila slot terbuka jelas, pakai sub-grup teks outline bila posisi foto agak tertutup elemen lain).
+- Padukan topik *evergreen* laris + tren desain musiman/pasar terkini yang berbeda dari 15–30 `MESIN_` terakhir.
 
 ---
 
-## 3. BUILD, WAJIB QA VISUAL LOKAL, & UPLOAD `.eps` SAJA KE FOLDER TANGGAL
+## 3. WAJIB BIKIN GAMBAR KONSEP DULU (`work/concept_ref.png`) SEBELUM CODING!
+Setelah menentukan konsep dari Mode 1 / 2 / 3 (kecuali Mode 1 sudah menyediakan gambar referensi beresolusi jelas yang siap langsung ditiru — tetap boleh generate layout bantu jika perlu):
+1. **Generate `work/concept_ref.png`**:
+   - Untuk **`CutoutObject`**: Generate ilustrasi bergaya *Lineless Cel-Shaded Editorial Flat Vector* (tanpa dark outline komik, cel-shading blok tegas 2–3 tone, detail kaya, di atas latar putih polos `#FFFFFF`).
+   - Untuk **`SeamlessPattern`**: Generate visual moodboard / contoh susunan motif bergaya *Lineless Cel-Shaded* agar harmoni warna & kerapatan elemen terencana jelas.
+   - Untuk **`FeedIG`**: Generate visual komposisi template Feed IG dengan slot kotak foto abu-putih (checkerboard) + dekorasi lineless flat vector.
+2. **Sertakan & Rujuk `work/concept_ref.png`** (bersama referensi Drive jika ada) saat menulis kode vektor di `work/vector_job.py` (atau `work/artwork.svg`), sehingga lekukan Bézier, palet `cel_palette`, & tata letaknya presisi tidak menebak-nebak!
 
-1. **Tulis `work/eps_job.py`**:
-   Gunakan `VectorScene.from_ratio("<rasio>")` (`"1:1"`, `"16:9"`, `"4:3"`, `"4:5"`, dll.) & bungkus tiap kesatuan objek dengan **`VectorGroup`** (`with layer.group("Nama_Objek")` / `Motif("Nama")` / `IsoScene.box(..., name=...)`). Pastikan tetap Full Cubic Bézier presisi, zero `<image>`/alpha/blur/`<text>`, dan artboard 4K `pt` (`3840 pt`).
-2. **Jalankan Builder**:
+---
+
+## 4. BUILD KEMBAR `.svg + .eps`, WAJIB QA VISUAL, & UPLOAD KE `Hasil Vector`
+1. Tulis `work/vector_job.py` (`VectorScene.from_ratio(...)`, `VectorGroup` bernama, lineless `stroke=None`, 4K `pt`).
+2. Jalankan 1 perintah:
    ```
-   python3 scripts/run_eps.py work/eps_job.py
+   python3 scripts/run_vector.py work/vector_job.py
    ```
-3. **WAJIB INSPEKSI VISUAL LOKAL** *(dilarang dilewati!)*:
-   - Buka `output/<slug>/<slug>_preview.png` (serta `work/<slug>_tiled_proof.png` bila `Pattern`) dan pastikan bebas gap tucking, lekukan Bézier luwes, cel-shading konsisten, & sambungan tile `2×2` mulus tanpa garis potong.
-4. **Upload LANGSUNG `.eps` Saja ke Folder Tanggal WIB (Tanpa ZIP, Tanpa Subfolder, Tanpa Chat)**:
+   Output otomatis di `output/<slug>/`: **`<slug>.svg`**, **`<slug>.eps`**, dan **`<slug>_preview.png`** (`3840 px @ 300 PPI`) + `work/<slug>_tiled_proof.png` bila pattern.
+3. **WAJIB INSPEKSI VISUAL LOKAL:** Buka `output/<slug>/<slug>_preview.png` (serta `work/<slug>_tiled_proof.png` `2×2` bila pattern) dan bandingkan terhadap `work/concept_ref.png`:
+   - Pastikan **ZERO** gap hairline, **ZERO** outline komik tak diinginkan pada gaya lineless, komposisi & warna hidup, serta kotak catur `FeedIG` jelas terbaca. Perbaiki kode & build ulang bila masih kurang rapi!
+4. **Upload LANGSUNG `<slug>.svg` + `<slug>.eps` SAJA ke Folder Tanggal WIB (TANPA ZIP, TANPA SUBFOLDER, TANPA KIRIM KE CHAT):**
    - Hitung tanggal hari ini WIB (`UTC+7`) berformat **`<Hari>, DD-MM-YYYY`** (mis. `Kamis, 10-12-2026`).
-   - Cek/buat `<Hari>, DD-MM-YYYY` di dalam `EPS Maker AI / Hasil EPS/` (jangan duplikat).
-   - **Cukup unggah 1 file `output/<slug>/<slug>.eps` langsung ke dalam folder tanggal `<Hari>, DD-MM-YYYY/`** — **TANPA `.zip`, TANPA membuat folder `Thumbnail/` / `File Asli/` / `<slug>/`, dan TIDAK usah mengirim file ke chat!** Di chat **tidak perlu ringkasan panjang** — cukup balas **`"Sudah beres."`** (maksimal nama file).
-   - **Arsip ke `Sudah Dieksekusi`**:
-     - Mode 1/2: Pindahkan gambar referensi ke `Sudah Dieksekusi`.
-     - Mode 3 (`AUTO MESIN`): Simpan 1 file penanda kecil bernama **`MESIN_<Kategori>_<Rasio>_<slug>.txt`** (mis. `MESIN_ObjectIso_1x1_smart_wallet_scene.txt`, isi 3 baris: subjek, palet, gaya) ke dalam **`Sudah Dieksekusi`**!
+   - Cek/buat folder tanggal `<Hari>, DD-MM-YYYY` di dalam **`Hasil Vector/`**.
+   - Unggah **2 file kembar dengan nama sama persis**: **`<slug>.svg`** DAN **`<slug>.eps`** langsung di dalam `<Hari>, DD-MM-YYYY/` (**TANPA `.zip`**, **TANPA membuat folder lagi** di dalamnya, **TIDAK perlu mengunggah `.png`**, dan **TIDAK perlu kirim file ke chat!**). Di chat cukup balas singkat: **`"Sudah beres."`**.
+   - **Arsip `Sudah Dieksekusi`:** Pindahkan sumber bila Mode 1/2, atau unggah `MESIN_<CutoutObject|SeamlessPattern|FeedIG>_<Rasio>_<slug>.txt` bila Mode 3 (`AUTO MESIN`).
