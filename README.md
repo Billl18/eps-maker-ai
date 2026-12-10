@@ -6,8 +6,8 @@ A lightweight, token-saving Python vector engine and autonomous workflow built f
 - **Saves Tokens Dramatically**: Generate 100–500+ rich vector paths using compact `Motif` classes, `SeamlessTile` 9-way wrapping, `IsoScene` Z-sorting, and `radial_repeat` symmetry (~40–80 lines of Python instead of hundreds of verbose SVG tags).
 - **Full Cubic Bézier Precision (Zero Over-Simplification)**: Native `PathBuilder` (`M`, `L`, `C`, `S`, `Q`, `A`, `Z`) plus Catmull-Rom smooth splines supporting `(x, y, "corner")` crisp cusps.
 - **Automated Microstock Anti-Reject Checks**: Blocks `<image>` raster bitmaps, `opacity < 1` / `rgba` transparency traps, Gaussian blur filters, raw unoutlined `<text>` tags, and low-detail `< 12` primitive AI-slop.
-- **4K `pt` & `300 PPI` Default Standard**: Any aspect ratio (`VectorScene.from_ratio("16:9")`, `"1:1"`, `"9:16"`, `"4:5"`, etc. or custom units) automatically exports to a pure-vector **4K (`3840 pt` long-edge)** EPS artboard and renders its PNG thumbnail at **4K (`3840 px` long-edge) @ `300 PPI`**.
-- **Direct Deliverables (No ZIP)**: `scripts/run_eps.py` verifies that `output/<slug>/` holds strictly 2 files (`<slug>.eps` and `<slug>_preview.png`) ready for direct upload without `.zip` wrapping.
+- **4K `pt` & `300 PPI` Default Standard**: Any aspect ratio (`VectorScene.from_ratio("16:9")`, `"1:1"`, `"9:16"`, `"4:5"`, etc. or custom units) automatically exports to a pure-vector **4K (`3840 pt` long-edge)** dual-stream EPS (`EPSF-3.0` + `%AI9_DataStream` named Layers & `VectorGroup` hierarchy) and renders a local **4K (`3840 px` long-edge) @ `300 PPI`** PNG preview for visual QA.
+- **Direct `.eps` Drive Upload (No ZIP, No Extra Subfolders)**: Builds cleanly into `output/<slug>/` (`<slug>.eps` + `<slug>_preview.png` for QA), then uploads only `<slug>.eps` directly into `EPS Maker AI / Hasil EPS / <Hari>, DD-MM-YYYY/`.
 
 ## Repository Structure
 - `engine/`
