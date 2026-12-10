@@ -280,6 +280,19 @@ class ClipGroup:
         )
 
 
+@dataclass
+class VectorGroup:
+    """Logical named group bundling related shapes/subgroups as one cohesive vector object."""
+    name: str = "Group"
+    items: list = field(default_factory=list)
+
+    def clone_transformed(self, m: tuple[float, float, float, float, float, float]) -> "VectorGroup":
+        return VectorGroup(
+            name=self.name,
+            items=[it.clone_transformed(m) for it in self.items],
+        )
+
+
 class VectorContainer:
     """Base drawing surface implemented by Layers, Reusable Motif Definitions, and ClipGroups."""
 
@@ -346,7 +359,26 @@ class VectorContainer:
         self.items.append(sub.group)
         return sub.group
 
-    def add_motif(self, motif: "Motif", x: float = 0.0, y: float = 0.0, scale: float = 1.0, rot_deg: float = 0.0, flip_x: bool = False, flip_y: bool = False):
+    def group(self, name: str = "Group", fn: Callable[["VectorContainer"], None] | None = None) -> "_GroupCtx":
+        """Create a named VectorGroup (works as `with layer.group('Name') as g:` or callback `fn=`)."""
+        ctx = _GroupCtx(name=name)
+        self.items.append(ctx.group_obj)
+        if fn is not None:
+            fn(ctx)
+        return ctx
+
+    def add_motif(
+        self,
+        motif: "Motif",
+        x: float = 0.0,
+        y: float = 0.0,
+        scale: float = 1.0,
+        rot_deg: float = 0.0,
+        flip_x: bool = False,
+        flip_y: bool = False,
+        name: str | None = None,
+        grouped: bool = True,
+    ):
         m = mat_translate(x, y)
         if rot_deg != 0.0:
             m = mat_mul(m, mat_rotate(rot_deg))
@@ -354,8 +386,13 @@ class VectorContainer:
         sy = -scale if flip_y else scale
         if sx != 1.0 or sy != 1.0:
             m = mat_mul(m, mat_scale(sx, sy))
-        for it in motif.items:
-            self.items.append(it.clone_transformed(m))
+        transformed = [it.clone_transformed(m) for it in motif.items]
+        if grouped and transformed:
+            grp = VectorGroup(name=name or motif.name, items=transformed)
+            self.items.append(grp)
+            return grp
+        self.items.extend(transformed)
+        return transformed
 
     def text_outline(self, text: str, font_path: str | Path, x: float, y: float, size: float, fill: str = "#1E293B", align: str = "left", **kw) -> VectorShape:
         """Convert text string using fontTools TTF into pure vector Bezier outline compound path."""
@@ -466,6 +503,19 @@ class _ClipCtx(VectorContainer):
         return shape
 
 
+class _GroupCtx(VectorContainer):
+    def __init__(self, name: str = "Group"):
+        super().__init__(name)
+        self.group_obj = VectorGroup(name=name)
+        self.items = self.group_obj.items
+
+    def __enter__(self) -> "_GroupCtx":
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> bool:
+        return False
+
+
 class Motif(VectorContainer):
     """Reusable vector component centered around local origin (0, 0)."""
 
@@ -523,14 +573,17 @@ class VectorScene:
                     if it.dasharray:
                         cloned.dasharray = [d * factor for d in it.dasharray]
                     out.append(cloned)
-                elif isinstance(it, ClipGroup):
-                    cloned_clip = ClipGroup(
-                        clip_segs=transform_segs(it.clip_segs, m),
-                        items=rescale_items(it.items),
-                        fill_rule=it.fill_rule,
-                        name=it.name,
-                    )
-                    out.append(cloned_clip)
+                elif isinstance(it, (ClipGroup, VectorGroup)):
+                    cls_t = ClipGroup if isinstance(it, ClipGroup) else VectorGroup
+                    if isinstance(it, ClipGroup):
+                        out.append(ClipGroup(
+                            clip_segs=transform_segs(it.clip_segs, m),
+                            items=rescale_items(it.items),
+                            fill_rule=it.fill_rule,
+                            name=it.name,
+                        ))
+                    else:
+                        out.append(VectorGroup(name=it.name, items=rescale_items(it.items)))
             return out
 
         self.width *= factor
@@ -570,7 +623,7 @@ class VectorScene:
                 if isinstance(it, VectorShape):
                     shapes += 1
                     curves += sum(1 for op, _ in it.segs if op == "C")
-                elif isinstance(it, ClipGroup):
+                elif isinstance(it, (ClipGroup, VectorGroup)):
                     walk(it.items)
 
         for lyr in self.layers.values():
@@ -678,12 +731,14 @@ class IsoScene:
         sy = self.oy + (x + y) * sin30 * self.u - z * self.u
         return (sx, sy)
 
-    def box(self, x: float, y: float, z: float, w: float, d: float, h: float, base_hex: str, outline: str | None = None, stroke_width: float = 2.0):
+    def box(self, x: float, y: float, z: float, w: float, d: float, h: float, base_hex: str, outline: str | None = None, stroke_width: float = 2.0, name: str | None = None):
         pal = cel_palette(base_hex)
         top_c = pal["light"]
         left_c = pal["base"]
         right_c = pal["shade1"]
         depth = (x + w * 0.5) + (y + d * 0.5) + (z + h * 0.5) * 0.01
+        box_idx = len(self.items) + 1
+        grp_name = name or f"IsoBox_{box_idx}"
 
         def draw(layer: VectorContainer):
             p001 = self.pt(x, y, z + h)
@@ -694,9 +749,10 @@ class IsoScene:
             p110 = self.pt(x + w, y + d, z)
             p010 = self.pt(x, y + d, z)
             kw = {"stroke": outline, "stroke_width": stroke_width} if outline else {}
-            layer.polygon([p011, p111, p110, p010], fill=left_c, **kw)
-            layer.polygon([p111, p101, p100, p110], fill=right_c, **kw)
-            layer.polygon([p001, p101, p111, p011], fill=top_c, **kw)
+            with layer.group(grp_name) as g:
+                g.polygon([p011, p111, p110, p010], fill=left_c, **kw)
+                g.polygon([p111, p101, p100, p110], fill=right_c, **kw)
+                g.polygon([p001, p101, p111, p011], fill=top_c, **kw)
 
         self.items.append((depth, draw))
 
@@ -813,7 +869,10 @@ def parse_svg_string(svg_text: str) -> VectorScene:
                 dst = make_clip_dst(clip_grp)
 
         if t == "g":
-            layer_dst = scene.layer(el.get("id", "Layer")) if target is root_dummy else dst
+            if target is root_dummy:
+                layer_dst = scene.layer(el.get("id", "Layer"))
+            else:
+                layer_dst = dst.group(el.get("id") or "Group")
             for ch in el:
                 walk(ch, layer_dst, cur_m, cur_style)
         elif t == "use":

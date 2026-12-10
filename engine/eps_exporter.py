@@ -16,7 +16,7 @@ from PIL import Image
 from reportlab.lib import colors
 from reportlab.pdfgen import canvas
 
-from .vector_dsl import ClipGroup, VectorScene, VectorShape, hex_to_rgb01
+from .vector_dsl import ClipGroup, VectorGroup, VectorScene, VectorShape, hex_to_rgb01
 
 
 def _ps_float(v: float) -> str:
@@ -106,6 +106,13 @@ def _emit_ps_gradient_fill(grad: dict, h: float, lines: list[str]) -> None:
 
 
 def _emit_ps_item(it, h: float, lines: list[str]) -> None:
+    if isinstance(it, VectorGroup):
+        lines.append(f"gs % === BeginGroup: {it.name} ===")
+        for sub in it.items:
+            _emit_ps_item(sub, h, lines)
+        lines.append(f"gr % === EndGroup: {it.name} ===")
+        return
+
     if isinstance(it, ClipGroup):
         lines.append(f"gs % ClipGroup: {it.name}")
         _emit_ps_path(it.clip_segs, h, lines)
@@ -121,6 +128,25 @@ def _emit_ps_item(it, h: float, lines: list[str]) -> None:
 
     cap_map = {"butt": 0, "round": 1, "square": 2}
     join_map = {"miter": 0, "round": 1, "bevel": 2}
+    has_stroke = it.stroke is not None and it.stroke_width > 0
+
+    # Keep solid fill + stroke as ONE single PostScript path so editors don't split them into 2 loose objects
+    if isinstance(it.fill, str) and has_stroke:
+        lines.append("gs")
+        _emit_ps_path(it.segs, h, lines)
+        r, g, b = hex_to_rgb01(it.fill)
+        lines.append(f"gs {r:.4f} {g:.4f} {b:.4f} setrgbcolor " + ("ef" if it.fill_rule == "evenodd" else "f") + " gr")
+        sr, sg, sb = hex_to_rgb01(it.stroke)
+        lines.append(f"{sr:.4f} {sg:.4f} {sb:.4f} setrgbcolor")
+        lines.append(f"{_ps_float(it.stroke_width)} setlinewidth")
+        lines.append(f"{cap_map.get(it.linecap, 1)} setlinecap")
+        lines.append(f"{join_map.get(it.linejoin, 1)} setlinejoin")
+        if it.dasharray:
+            arr = " ".join(_ps_float(v) for v in it.dasharray)
+            lines.append(f"[{arr}] 0 setdash")
+        lines.append("s")
+        lines.append("gr")
+        return
 
     if it.fill is not None:
         lines.append("gs")
@@ -134,7 +160,7 @@ def _emit_ps_item(it, h: float, lines: list[str]) -> None:
             lines.append("ef" if it.fill_rule == "evenodd" else "f")
         lines.append("gr")
 
-    if it.stroke is not None and it.stroke_width > 0:
+    if has_stroke:
         r, g, b = hex_to_rgb01(it.stroke)
         lines.append("gs")
         lines.append(f"{r:.4f} {g:.4f} {b:.4f} setrgbcolor")
@@ -211,6 +237,13 @@ def _emit_rl_path(c: canvas.Canvas, segs: list, h: float):
 
 
 def _emit_rl_item(c: canvas.Canvas, it, h: float) -> None:
+    if isinstance(it, VectorGroup):
+        c.saveState()
+        for sub in it.items:
+            _emit_rl_item(c, sub, h)
+        c.restoreState()
+        return
+
     if isinstance(it, ClipGroup):
         c.saveState()
         p = _emit_rl_path(c, it.clip_segs, h)

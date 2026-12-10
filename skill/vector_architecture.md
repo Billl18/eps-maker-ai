@@ -50,6 +50,10 @@ Parser (`parse_svg_string`) menjaga penuh kurva `C/S/Q/T/A/Z`, `transform`, dan 
 5. `Layer_3_Main_Subject` — Subjek hero utama (`60–75%` area kanvas), bagian belakang dulu baru bagian depan.
 6. `Layer_4_Foreground_Details` — Kilau (*specular highlight*), partikel vektor, garis kontur/rim luar, elemen bingkai depan, atau badge teks ber-outline.
 
+### Grouping Per Kesatuan Objek (`VectorGroup` & `Motif`)
+- Setiap kesatuan objek (mis. `Car`, `Vas_Bunga`, `Karakter_Utama`, `Server_Rack`, `Badge_Label`) **WAJIB** dibungkus ke dalam grup bernama memakai `with layer.group("Nama_Objek") as g:` atau `Motif("Nama_Objek")` (yang otomatis tersimpan sebagai `VectorGroup` saat ditempatkan dengan `add_motif`).
+- `IsoScene.box(..., name="...")` juga otomatis membungkus ke-3 sisi kotak isometriknya ke satu `VectorGroup` bernama, dan shape yang memiliki `fill` + `stroke` diekspor menjadi **1 path tunggal** di PostScript (bukan 2 path terpisah).
+
 ### Ukuran Kanvas Default: Wajib 4K (`pt`) & Thumbnail `300 PPI`
 - Gunakan `VectorScene.from_ratio("16:9")` / `"1:1"` / `"9:16"` / `"4:3"` / `"3:2"` / `"4:5"` (atau default `VectorScene()` = `3840 × 3840 pt`).
 - Jika mendesain di koordinat bersih seperti `1000 × 1000` atau `1600 × 900`, `export_eps_and_preview()` **otomatis meng-upscale vektor tanpa kehilangan detail** (`ensure_4k_pt`) agar artboard `.eps` akhir selalu beresolusi **4K dengan satuan `pt`** (sisi panjang `3840 pt`: misalnya `3840×3840 pt`, `3840×2160 pt`, `2160×3840 pt`, `3840×2560 pt`) dan `_preview.png` selalu dirender **4K (`3840 px` sisi panjang) @ `300 PPI` (bukan DPI)**!

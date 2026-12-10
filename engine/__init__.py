@@ -1,5 +1,6 @@
 from .vector_dsl import (
     VectorScene,
+    VectorGroup,
     Motif,
     PathBuilder,
     SeamlessTile,
@@ -17,6 +18,7 @@ from .eps_exporter import export_eps_and_preview
 
 __all__ = [
     "VectorScene",
+    "VectorGroup",
     "Motif",
     "PathBuilder",
     "SeamlessTile",
