@@ -1,0 +1,63 @@
+name: Verify EPS Maker Linux Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  test-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run setup.sh
+        run: |
+          chmod +x scripts/setup.sh
+          bash scripts/setup.sh
+
+      - name: Syntax check all Python modules
+        run: python3 -m py_compile engine/*.py scripts/*.py
+
+      - name: Run full Linux smoke test (Bezier + Seamless + Iso + SVG->EPS + ZIP)
+        run: |
+          mkdir -p /tmp/eps_test
+          cat > /tmp/eps_test/job_pattern.py <<'EOF'
+          from engine import VectorScene, SeamlessTile, Motif, PathBuilder, cel_palette, radial_repeat, export_eps_and_preview
+
+          scene = VectorScene(500, 500, name="botanical_test", is_pattern=True)
+          tile = SeamlessTile(scene, bg_color="#FAF5EC")
+
+          leaf_pal = cel_palette("#2E8B57")
+          flower_pal = cel_palette("#F472B6")
+
+          hero = Motif("LotusLeaf")
+          petal = PathBuilder().smooth([
+              (0, -65, "corner"), (28, -32), (24, 15), (0, 55, "corner"), (-24, 15), (-28, -32)
+          ], closed=True, tension=0.38)
+          for ang in (0, 60, 120, 180, 240, 300):
+              pass
+          petal_m = Motif("Petal")
+          petal_m.path(petal, fill=flower_pal["base"], stroke=flower_pal["outline"], stroke_width=2.5)
+          petal_m.smooth([(0, -52, "corner"), (14, -22), (8, 28, "corner")], closed=False, stroke=flower_pal["light"], stroke_width=2.5)
+          radial_repeat(hero, petal_m, 0, 0, count=6, radius=24)
+          hero.circle(0, 0, 18, fill="#FBBF24", stroke=flower_pal["outline"], stroke_width=2.5)
+
+          filler = Motif("LeafDot")
+          filler.smooth([(0, -18, "corner"), (12, -2), (0, 18, "corner"), (-12, -2)], closed=True, fill=leaf_pal["base"])
+
+          tile.place_half_drop(tile.main_layer, hero, cols=2, rows=2, scale=0.95, jitter_rot=12, seed=7)
+          tile.place_brick(tile.filler_layer, filler, cols=4, rows=4, scale=1.0, jitter_rot=25, seed=9)
+
+          def build():
+              return export_eps_and_preview(scene, out_dir="/tmp/eps_test/out_pat", slug="botanical_test", tiled_proof_path="/tmp/eps_test/tiled.png")
+          EOF
+          python3 scripts/run_eps.py /tmp/eps_test/job_pattern.py
+          python3 scripts/pack_output.py /tmp/eps_test/out_pat --name botanical_test
+          python3 -c "import zipfile; z=zipfile.ZipFile('/tmp/eps_test/botanical_test.zip'); names=z.namelist(); print('ZIP:', names); assert names == ['File Asli/botanical_test.eps', 'Thumbnail/botanical_test_preview.png']"
