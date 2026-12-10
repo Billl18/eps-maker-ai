@@ -61,7 +61,7 @@ Cek "01_Wajib_Mirip" (Ada gambar?)
 4. **Upload LANGSUNG `.eps` Saja ke Folder Tanggal WIB (Tanpa ZIP, Tanpa Subfolder, Tanpa Chat)**:
    - Hitung tanggal hari ini WIB (`UTC+7`) berformat **`<Hari>, DD-MM-YYYY`** (mis. `Kamis, 10-12-2026`).
    - Cek/buat `<Hari>, DD-MM-YYYY` di dalam `EPS Maker AI / Hasil EPS/` (jangan duplikat).
-   - **Cukup unggah 1 file `output/<slug>/<slug>.eps` langsung ke dalam folder tanggal `<Hari>, DD-MM-YYYY/`** — **TANPA `.zip`, TANPA membuat folder `Thumbnail/` / `File Asli/` / `<slug>/`, dan TIDAK usah mengirim file ke chat!** *(Cukup kirim laporan teks ringkas judul, kategori, ukuran `pt`, & ~35 keyword Microstock di chat).*
+   - **Cukup unggah 1 file `output/<slug>/<slug>.eps` langsung ke dalam folder tanggal `<Hari>, DD-MM-YYYY/`** — **TANPA `.zip`, TANPA membuat folder `Thumbnail/` / `File Asli/` / `<slug>/`, dan TIDAK usah mengirim file ke chat!** Di chat **tidak perlu ringkasan panjang** — cukup balas **`"Sudah beres."`** (maksimal nama file).
    - **Arsip ke `Sudah Dieksekusi`**:
      - Mode 1/2: Pindahkan gambar referensi ke `Sudah Dieksekusi`.
      - Mode 3 (`AUTO MESIN`): Simpan 1 file penanda kecil bernama **`MESIN_<Kategori>_<Rasio>_<slug>.txt`** (mis. `MESIN_ObjectIso_1x1_smart_wallet_scene.txt`, isi 3 baris: subjek, palet, gaya) ke dalam **`Sudah Dieksekusi`**!
