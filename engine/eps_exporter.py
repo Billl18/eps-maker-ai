@@ -881,6 +881,11 @@ def export_eps_and_preview(
     with Image.open(prev_file) as im:
         pw, ph = im.size
         dpi_info = im.info.get("dpi", (300, 300))
+        # Also emit lightweight 800px thumbnail outside output/<slug>/ for fast Drive MESIN_ archiving
+        thumb_copy = im.copy()
+        thumb_copy.thumbnail((800, 800), Image.Resampling.LANCZOS)
+        mesin_thumb = out_p.parent / f"{name_slug}_mesin_thumb.png"
+        thumb_copy.save(mesin_thumb, "PNG", optimize=True)
 
     print(
         f"[ok] Exported SVG+EPS: {svg_file.name} ({svg_file.stat().st_size}B) & {eps_file.name} ({eps_file.stat().st_size}B) | "

@@ -17,7 +17,7 @@ Pastikan 4 subfolder persis tersedia (buat hanya yang belum ada):
 1. **`01_Wajib_Mirip`** *(Prioritas #1 FIFO — rekonstruksi vektor ~85–95% ikut gambar referensi)*
 2. **`02_Referensi_Gaya`** *(Prioritas #2 FIFO — serap gaya/mood ~60% + ide baru ~40%; cek juga `Referensi EPS` lama bila terisi)*
 3. **`Hasil Vector`** *(berisi folder tanggal WIB `<Hari>, DD-MM-YYYY`)*
-4. **`Sudah Dieksekusi`** *(arsip gambar sumber + file penanda **`MESIN_`** dari Mode Auto)*
+4. **`Sudah Dieksekusi`** *(arsip gambar sumber + arsip visual **`MESIN_*.png`** dari Mode Auto)*
 
 ---
 
@@ -36,7 +36,7 @@ Cek "01_Wajib_Mirip" (Ada gambar?)
 ```
 
 ### Rincian Mode `AUTO MESIN`:
-- **Query Ringan:** Filter **`name contains 'MESIN_'`**, `orderBy createdTime desc`, ambil **maksimal `25–30` nama file terakhir** (`fields: id, name`). Jangan baca file lama atau gambar lama!
+- **Query & Analisa Visual (15–25 Nama + 6–10 Gambar `MESIN_*.png` Terbaru):** Filter **`name contains 'MESIN_'`**, `orderBy createdTime desc`, ambil batas **`25`** nama file terakhir, lalu **buka & inspeksi visual `6–10` gambar `MESIN_*.png` terbaru** di `Sudah Dieksekusi` agar benar-benar tidak mengulang komposisi/gaya sebelumnya secara visual *(atau lakukan *remix* adaptif bila cocok)*. Jangan baca file gambar lain di luar batas tersebut agar hemat token!
 - **Algoritma Kategori Seimbang (HANYA 2 Tipe Ini saat Auto):**
   1. **`CutoutObject` (~50%)**: Objek / ilustrasi *Lineless Cel-Shaded Flat Vector* (tanpa outline komik!) di atas latar `#FFFFFF` bersih, semua bagian terbungkus `VectorGroup` siap *cutout* (`1:1` atau `4:3`).
   2. **`FullDesign` (~50% dibagi merata)**:
@@ -69,4 +69,4 @@ Setelah menentukan konsep dari Mode 1 / 2 / 3 (kecuali Mode 1 sudah menyediakan 
    - Hitung tanggal hari ini WIB (`UTC+7`) berformat **`<Hari>, DD-MM-YYYY`** (mis. `Kamis, 10-12-2026`).
    - Cek/buat folder tanggal `<Hari>, DD-MM-YYYY` di dalam **`Hasil Vector/`**.
    - Unggah **2 file kembar dengan nama sama persis**: **`<slug>.svg`** DAN **`<slug>.eps`** langsung di dalam `<Hari>, DD-MM-YYYY/` (**TANPA `.zip`**, **TANPA membuat folder lagi** di dalamnya, **TIDAK perlu mengunggah `.png`**, dan **TIDAK perlu kirim file ke chat!**). Di chat cukup balas singkat: **`"Sudah beres."`**.
-   - **Arsip `Sudah Dieksekusi`:** Pindahkan sumber bila Mode 1/2, atau unggah `MESIN_<CutoutObject|SeamlessPattern|FeedIG>_<Rasio>_<slug>.txt` bila Mode 3 (`AUTO MESIN`).
+   - **Arsip `Sudah Dieksekusi` (PNG Visual Saja, NO `.txt`!):** Pindahkan sumber bila Mode 1/2, atau unggah salinan thumbnail ringan **`output/<slug>_mesin_thumb.png`** langsung ke `Sudah Dieksekusi` dinamai **`MESIN_<CutoutObject|SeamlessPattern|FeedIG>_<Rasio>_<slug>.png`** (mis. `MESIN_CutoutObject_1x1_matcha_bowl.png` — **TIDAK perlu membuat file `.txt` lagi**!).

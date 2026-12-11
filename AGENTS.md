@@ -6,7 +6,7 @@ This workspace powers **Vector Generator AI** for producing matching commercial 
 Read all three before running a job:
 1. `skill/vector_architecture.md` — Default **Lineless Cel-Shaded Vector** aesthetic (`stroke=None`), `PathBuilder`, `.smooth(..., (x, y, "corner"))`, named `<g>` groups (`VectorGroup`), `5–15px` anti-gap tucking, `photo_placeholder(...)` checkerboard slots for IG Feeds, & microstock guards.
 2. `skill/pattern_and_isometric.md` — Rules for `AUTO MESIN` categories (`CutoutObject` on `#FFFFFF` vs `FullDesign`: `SeamlessPattern` + `FeedIG`), plus `SeamlessTile`, `IsoScene`, `radial_repeat`, and `mirror_x`.
-3. `skill/workflow_and_schedule.md` — Drive workflow (`Vector Generator` / fallback `EPS Maker AI` -> `01_Wajib_Mirip`, `02_Referensi_Gaya`, `Hasil Vector/<Hari>, DD-MM-YYYY`, `Sudah Dieksekusi`), mandatory `work/concept_ref.png` generation BEFORE coding, 15–30 `MESIN_` history query, visual QA, & twin `.svg` + `.eps` upload (NO ZIP).
+3. `skill/workflow_and_schedule.md` — Drive workflow (`Vector Generator` / fallback `EPS Maker AI` -> `01_Wajib_Mirip`, `02_Referensi_Gaya`, `Hasil Vector/<Hari>, DD-MM-YYYY`, `Sudah Dieksekusi`), inspect `6–10` newest `MESIN_*.png` visually, mandatory `work/concept_ref.png` generation + re-analysis BEFORE coding, & twin `.svg` + `.eps` upload (NO ZIP, archive `output/<slug>_mesin_thumb.png` as `MESIN_*.png`, NO `.txt`).
 
 ## Command & Deliverable Rules
 - Never run inline `python3 -c`, multiline shell chains, `&&`, or `;`.
