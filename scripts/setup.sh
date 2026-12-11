@@ -6,7 +6,7 @@ cd "$ROOT"
 
 check_deps() {
   local py_bin="$1"
-  "$py_bin" -c "import reportlab, fitz, fontTools, PIL, numpy" 2>/dev/null
+  "$py_bin" -c "import reportlab, fitz, fontTools, PIL, numpy, pathops" 2>/dev/null
 }
 
 if command -v python3 >/dev/null 2>&1 && check_deps python3; then

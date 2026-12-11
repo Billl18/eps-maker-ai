@@ -26,6 +26,7 @@ tile.place_brick(tile.back_layer, leaf_motif, cols=4, rows=3, scale=0.82, jitter
 ```
 - Bangun **3 skala motif lineless** (Hero, Secondary, Filler Accents) berpusat di `(0, 0)` dengan `cel_palette` solid tanpa outline komik.
 - **Aturan Wajib Anti-Seam Kurva Latar:** Jika membuat gelombang horizontal/vertikal di `tile.back_layer`, pastikan `y(0) == y(W)` serta kemiringan tangen kiri & kanan persis identik (`slope_left == slope_right`).
+- **Potong Tepi Kanvas Otomatis (Tanpa Clipping Mask!)**: `export_eps_and_preview` otomatis memotong (*boolean vector cut*) seluruh objek yang melebihi batas kanvas `[0, 0, W, H]` pada rasio apa pun (`1:1`, `4:5`, `16:9`, dll.), jadi bebas *ghost bounding box* & bebas layer `Clipping Mask` saat dibuka di Affinity/Illustrator.
 - **Wajib Inspeksi Visual `2×2` Proof:** `export_eps_and_preview(..., tiled_proof_path=f"work/{SLUG}_tiled_proof.png")` — periksa visual sambungan `2×2` di `work/` hingga **nol garis potong**, jangan ikut sertakan file proof ke folder `output/<slug>/`.
 
 ---

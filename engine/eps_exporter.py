@@ -21,6 +21,7 @@ from PIL import Image
 from reportlab.lib import colors
 from reportlab.pdfgen import canvas
 
+from .artboard_trim import trim_scene_to_artboard
 from .vector_dsl import ClipGroup, VectorGroup, VectorScene, VectorShape, hex_to_rgb01
 
 
@@ -259,10 +260,7 @@ def write_svg(scene: VectorScene, svg_path: Path) -> Path:
         for it in lyr.items:
             collect_defs(it)
 
-    art_clip_id = None
-    if scene.is_pattern:
-        art_clip_id = unique_id("Artboard_Clip", "Artboard_Clip")
-        clip_defs.insert(0, f'    <clipPath id="{art_clip_id}"><rect x="0" y="0" width="{w:.3f}" height="{h:.3f}"/></clipPath>')
+    is_pat_group = bool(scene.is_pattern)
 
     def emit_item(it, indent: str, out_lines: list[str]) -> None:
         if isinstance(it, VectorGroup):
@@ -324,9 +322,9 @@ def write_svg(scene: VectorScene, svg_path: Path) -> Path:
         svg_lines.extend(clip_defs)
         svg_lines.append("  </defs>")
 
-    base_indent = "    " if art_clip_id else "  "
-    if art_clip_id:
-        svg_lines.append(f'  <g id="Pattern_Tile" clip-path="url(#{art_clip_id})">')
+    base_indent = "    " if is_pat_group else "  "
+    if is_pat_group:
+        svg_lines.append('  <g id="Pattern_Tile">')
 
     for lyr in scene.ordered_layers():
         if not lyr.items:
@@ -337,7 +335,7 @@ def write_svg(scene: VectorScene, svg_path: Path) -> Path:
             emit_item(it, base_indent + "  ", svg_lines)
         svg_lines.append(f"{base_indent}</g>")
 
-    if art_clip_id:
+    if is_pat_group:
         svg_lines.append("  </g>")
     svg_lines.append("</svg>")
 
@@ -377,9 +375,6 @@ def write_eps(scene: VectorScene, eps_path: Path) -> Path:
         "/gs {gsave} bind def",
         "/gr {grestore} bind def",
         "%%EndProlog",
-        "gs",
-        # Clip cleanly to artboard boundary [0..W, 0..H]
-        f"np 0 0 m {_ps_float(w)} 0 l {_ps_float(w)} {_ps_float(h)} l 0 {_ps_float(h)} l cp clip np",
     ]
 
     for lyr in scene.ordered_layers():
@@ -390,7 +385,7 @@ def write_eps(scene: VectorScene, eps_path: Path) -> Path:
             _emit_ps_item(it, h, lines)
         lines.append("gr")
 
-    lines.extend(["gr", "showpage", "%%EOF", "%AI9_PrintingDataEnd"])
+    lines.extend(["showpage", "%%EOF", "%AI9_PrintingDataEnd"])
     lines.extend(_build_ai9_private_block(scene))
     eps_path.parent.mkdir(parents=True, exist_ok=True)
     eps_path.write_text("\n".join(lines) + "\n", encoding="ascii", errors="strict")
@@ -866,6 +861,7 @@ def export_eps_and_preview(
     scene.validate(strict_min_shapes=strict_min_shapes)
     if enforce_4k_pt:
         scene.ensure_4k_pt(3840.0)
+    trim_scene_to_artboard(scene)
     shapes, curves = scene.count_primitives()
 
     out_p = Path(out_dir)

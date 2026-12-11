@@ -58,7 +58,7 @@ jobs:
               return export_eps_and_preview(scene, out_dir="/tmp/vec_test/out_pat", slug="botanical_test", tiled_proof_path="/tmp/vec_test/tiled.png")
           EOF
           python3 scripts/run_vector.py /tmp/vec_test/job_pattern.py
-          python3 -c "import xml.etree.ElementTree as ET; from pathlib import Path; from PIL import Image; eps=Path('/tmp/vec_test/out_pat/botanical_test.eps').read_text(); svg=Path('/tmp/vec_test/out_pat/botanical_test.svg').read_text(); assert '%%BoundingBox: 0 0 3840 3840' in eps; ET.fromstring(svg); assert 'id=\"Pattern_Tile\"' in svg; im=Image.open('/tmp/vec_test/out_pat/botanical_test_preview.png'); print('PAT SVG+EPS:', im.size, im.info.get('dpi')); assert im.size == (3840, 3840) and round(im.info['dpi'][0]) == 300"
+          python3 -c "import xml.etree.ElementTree as ET; from pathlib import Path; from PIL import Image; eps=Path('/tmp/vec_test/out_pat/botanical_test.eps').read_text(); svg=Path('/tmp/vec_test/out_pat/botanical_test.svg').read_text(); assert '%%BoundingBox: 0 0 3840 3840' in eps; ET.fromstring(svg); assert 'id=\"Pattern_Tile\"' in svg and 'Artboard_Clip' not in svg and 'clip-path=' not in svg; im=Image.open('/tmp/vec_test/out_pat/botanical_test_preview.png'); print('PAT SVG+EPS:', im.size, im.info.get('dpi')); assert im.size == (3840, 3840) and round(im.info['dpi'][0]) == 300"
 
           cat > /tmp/vec_test/job_feed_ig.py <<'EOF'
           from engine import VectorScene, cel_palette, export_vector_and_preview
