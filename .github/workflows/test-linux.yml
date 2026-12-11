@@ -79,3 +79,5 @@ jobs:
           EOF
           python3 scripts/run_vector.py /tmp/vec_test/job_feed_ig.py
           python3 -c "import base64, zlib, xml.etree.ElementTree as ET; from pathlib import Path; from PIL import Image; eps_b=Path('/tmp/vec_test/out_feed/feed_ig_test.eps').read_bytes(); svg=Path('/tmp/vec_test/out_feed/feed_ig_test.svg').read_text(); assert '%%BoundingBox: 0 0 3072 3840' in eps_b.decode('ascii'); ET.fromstring(svg); assert 'id=\"Photo_Placeholder_Frame\"' in svg and 'id=\"Placeholder_Text_Guide\"' in svg; im=Image.open('/tmp/vec_test/out_feed/feed_ig_test_preview.png'); print('FEED SVG+EPS:', im.size, im.info.get('dpi')); assert im.size == (3072, 3840) and round(im.info['dpi'][0]) == 300"
+          python3 scripts/make_comparison.py --ref /tmp/vec_test/out_pat/botanical_test_preview.png --result /tmp/vec_test/out_feed/feed_ig_test_preview.png --out /tmp/vec_test/comparison.png
+          ls -lh /tmp/vec_test/comparison.png

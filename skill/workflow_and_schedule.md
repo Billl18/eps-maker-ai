@@ -63,10 +63,15 @@ Setelah menentukan konsep dari Mode 1 / 2 / 3 (kecuali Mode 1 sudah menyediakan 
    python3 scripts/run_vector.py work/vector_job.py
    ```
    Output otomatis di `output/<slug>/`: **`<slug>.svg`**, **`<slug>.eps`**, dan **`<slug>_preview.png`** (`3840 px @ 300 PPI`) + `work/<slug>_tiled_proof.png` bila pattern.
-3. **WAJIB INSPEKSI VISUAL LOKAL:** Buka `output/<slug>/<slug>_preview.png` (serta `work/<slug>_tiled_proof.png` `2×2` bila pattern) dan bandingkan terhadap `work/concept_ref.png`:
-   - Pastikan **ZERO** gap hairline, **ZERO** outline komik tak diinginkan pada gaya lineless, komposisi & warna hidup, serta kotak catur `FeedIG` jelas terbaca. Perbaiki kode & build ulang bila masih kurang rapi!
-4. **Upload LANGSUNG `<slug>.svg` + `<slug>.eps` SAJA ke Folder Tanggal WIB (TANPA ZIP, TANPA SUBFOLDER, TANPA KIRIM KE CHAT):**
+3. **WAJIB INSPEKSI VISUAL LOKAL & BUAT GAMBAR PERBANDINGAN (`make_comparison.py`):**
+   - Buka `output/<slug>/<slug>_preview.png` (serta `work/<slug>_tiled_proof.png` `2×2` bila pattern) dan bandingkan terhadap `work/concept_ref.png`: pastikan **ZERO** gap hairline, **ZERO** outline komik tak diinginkan pada gaya lineless, komposisi & warna hidup, serta kotak catur `FeedIG` jelas terbaca. Perbaiki kode & build ulang bila masih kurang rapi!
+   - Buat 1 gambar perbandingan berdampingan (`REFERENSI (NANO BANANA)` vs `HASIL PRODUKSI AI`):
+     ```bash
+     python3 scripts/make_comparison.py --ref <work/concept_ref.png_atau_ref_image> --result output/<slug>/<slug>_preview.png --out output/<slug>_comparison.png
+     ```
+4. **Upload LANGSUNG `<slug>.svg` + `<slug>.eps` ke Folder Tanggal WIB, Tampilkan Perbandingan di Chat, & Arsip ke `Sudah Dieksekusi`:**
    - Hitung tanggal hari ini WIB (`UTC+7`) berformat **`<Hari>, DD-MM-YYYY`** (mis. `Kamis, 10-12-2026`).
    - Cek/buat folder tanggal `<Hari>, DD-MM-YYYY` di dalam **`Hasil Vector/`**.
-   - Unggah **2 file kembar dengan nama sama persis**: **`<slug>.svg`** DAN **`<slug>.eps`** langsung di dalam `<Hari>, DD-MM-YYYY/` (**TANPA `.zip`**, **TANPA membuat folder lagi** di dalamnya, **TIDAK perlu mengunggah `.png`**, dan **TIDAK perlu kirim file ke chat!**). Di chat cukup balas singkat: **`"Sudah beres."`**.
-   - **Arsip `Sudah Dieksekusi` (PNG Visual Saja, NO `.txt`!):** Pindahkan sumber bila Mode 1/2, atau unggah salinan thumbnail ringan **`output/<slug>_mesin_thumb.png`** langsung ke `Sudah Dieksekusi` dinamai **`MESIN_<CutoutObject|SeamlessPattern|FeedIG>_<Rasio>_<slug>.png`** (mis. `MESIN_CutoutObject_1x1_matcha_bowl.png` — **TIDAK perlu membuat file `.txt` lagi**!).
+   - Unggah **2 file kembar dengan nama sama persis**: **`<slug>.svg`** DAN **`<slug>.eps`** langsung di dalam `<Hari>, DD-MM-YYYY/` (**TANPA `.zip`**, **TANPA membuat folder lagi** di dalamnya, **TIDAK perlu mengunggah `.png`** ke folder tanggal!).
+   - **TAMPILKAN DI CHAT:** Kirim/tampilkan **`output/<slug>_comparison.png`** langsung di chat agar user bisa cepat melihat perbandingan gambar referensi vs hasil vektor, diikuti balasan singkat **`"Sudah beres."`**.
+   - **Arsip `Sudah Dieksekusi` (1 Gambar Perbandingan Saja, NO `.txt`!):** Mode 1/2 pindahkan sumber ke `Sudah Dieksekusi` **DAN** unggah `output/<slug>_comparison.png` dinamai **`COMPARE_<slug>.png`**; Mode `AUTO MESIN` unggah **`output/<slug>_comparison.png`** (gambar gabungan `[Referensi Nano Banana | Hasil Produksi]`) langsung ke `Sudah Dieksekusi` dinamai **`MESIN_<CutoutObject|SeamlessPattern|FeedIG>_<Rasio>_<slug>.png`** (mis. `MESIN_CutoutObject_1x1_matcha_bowl.png` — **TIDAK perlu membuat file `.txt` lagi**!).
