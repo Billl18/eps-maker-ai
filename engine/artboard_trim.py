@@ -190,6 +190,23 @@ def _trim_shape(shape: VectorShape, w: float, h: float, rect_path: pathops.Path)
     return out
 
 
+def _trim_clip_segs(clip_segs: list[Seg], fill_rule: str, w: float, h: float, rect_path: pathops.Path) -> tuple[list[Seg], str] | None:
+    if not clip_segs:
+        return None
+    minx, miny, maxx, maxy = segs_bounds(clip_segs)
+    if minx >= -1e-4 and miny >= -1e-4 and maxx <= w + 1e-4 and maxy <= h + 1e-4:
+        return clip_segs, fill_rule
+    if maxx < 0.0 or minx > w or maxy < 0.0 or miny > h:
+        return None
+    cp = _segs_to_pathops(clip_segs, fill_rule, auto_close=True)
+    clipped = pathops.Path()
+    pathops.intersection([cp], [rect_path], clipped.getPen())
+    segs_out = _pathops_to_segs(clipped, w, h)
+    if not segs_out:
+        return None
+    return segs_out, "nonzero"
+
+
 def _trim_items(items: list, w: float, h: float, rect_path: pathops.Path) -> list:
     trimmed: list = []
     for it in items:
@@ -199,8 +216,12 @@ def _trim_items(items: list, w: float, h: float, rect_path: pathops.Path) -> lis
                 it.items = new_subs
                 trimmed.append(it)
         elif isinstance(it, ClipGroup):
+            clip_res = _trim_clip_segs(it.clip_segs, it.fill_rule, w, h, rect_path)
+            if not clip_res:
+                continue
             new_subs = _trim_items(it.items, w, h, rect_path)
             if new_subs:
+                it.clip_segs, it.fill_rule = clip_res
                 it.items = new_subs
                 trimmed.append(it)
         elif isinstance(it, VectorShape):
