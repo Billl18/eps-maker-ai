@@ -367,6 +367,18 @@ class VectorContainer:
             fn(ctx)
         return ctx
 
+    def split_vessel(self, name: str = "Vessel") -> tuple["_GroupCtx", "_GroupCtx", "_GroupCtx"]:
+        """Create a 3-layer containment stack `(back, inside, front)` inside one named VectorGroup.
+
+        Guarantees painter's Z-order `Back -> Inside -> Front` regardless of code draw order,
+        so vessel contents always sit inside the opening (in front of medium/back rim, behind front lip).
+        """
+        with self.group(name) as vessel:
+            back = vessel.group(f"{name}_Back")
+            inside = vessel.group(f"{name}_Inside")
+            front = vessel.group(f"{name}_Front")
+        return back, inside, front
+
     def add_motif(
         self,
         motif: "Motif",
@@ -714,6 +726,53 @@ class VectorScene:
             raise ValueError(
                 f"Microstock anti-slop guard: only {shapes} vector paths generated (need >= {strict_min_shapes} rich paths/details)!"
             )
+
+
+def ellipse_chord_x(cx: float, cy: float, rx: float, ry: float, y: float) -> tuple[float, float, float]:
+    """Return `(x_left, x_right, half_width)` where horizontal plane `y` intersects ellipse `(cx, cy, rx, ry)`."""
+    if rx <= 0 or ry <= 0:
+        return (float(cx), float(cx), 0.0)
+    dy = min(1.0, abs(float(y) - float(cy)) / float(ry))
+    dx = float(rx) * math.sqrt(max(0.0, 1.0 - dy * dy))
+    return (float(cx) - dx, float(cx) + dx, dx)
+
+
+def front_arc_band(
+    cx: float,
+    cy: float,
+    rx_top: float,
+    ry_curve: float,
+    band_h: float,
+    rx_bot: float | None = None,
+    top_ry_curve: float | None = None,
+) -> list[Seg]:
+    """Closed front-perspective curved band/crescent hugging an elliptical rim or dome seam."""
+    k = 0.552284749831
+    rt = float(rx_top)
+    rb = rt if rx_bot is None else float(rx_bot)
+    ry_b = float(ry_curve) * (rb / rt if abs(rt) > 1e-9 else 1.0)
+    ry_t = float(ry_curve) if top_ry_curve is None else float(top_ry_curve)
+    h = float(band_h)
+    yb = float(cy) + h
+
+    kx_b, ky_b = rb * k, ry_b * k
+    kx_t, ky_t = rt * k, ry_t * k
+
+    segs: list[Seg] = [("M", (float(cx) - rt, float(cy)))]
+    if abs(h) > 1e-6 or abs(rb - rt) > 1e-6:
+        segs.append(("L", (float(cx) - rb, yb)))
+    segs.extend([
+        ("C", (float(cx) - rb, yb + ky_b, float(cx) - kx_b, yb + ry_b, float(cx), yb + ry_b)),
+        ("C", (float(cx) + kx_b, yb + ry_b, float(cx) + rb, yb + ky_b, float(cx) + rb, yb)),
+    ])
+    if abs(h) > 1e-6 or abs(rb - rt) > 1e-6:
+        segs.append(("L", (float(cx) + rt, float(cy))))
+    segs.extend([
+        ("C", (float(cx) + rt, float(cy) + ky_t, float(cx) + kx_t, float(cy) + ry_t, float(cx), float(cy) + ry_t)),
+        ("C", (float(cx) - kx_t, float(cy) + ry_t, float(cx) - rt, float(cy) + ky_t, float(cx) - rt, float(cy))),
+        ("Z", ()),
+    ])
+    return segs
 
 
 def radial_repeat(target: VectorContainer, motif: Motif, cx: float, cy: float, count: int, radius: float = 0.0, start_deg: float = 0.0, scale: float = 1.0):

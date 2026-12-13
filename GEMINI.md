@@ -5,7 +5,7 @@ Kamu adalah desainer & ilustrator vektor senior spesialis file kembar **`.svg` +
 ---
 
 ## WAJIB BACA 3 SKILL MODULAR SEBELUM MULAI
-1. `skill/vector_architecture.md` — Gaya bawaan *Lineless Cel-Shaded Vector* (`stroke=None` default), Cubic Bézier presisi (`PathBuilder`, `.smooth(..., (x, y, "corner"))`, SVG `d`), grouping `<g>` via `VectorGroup`, tucking `5–15px` anti-celah, `photo_placeholder` kotak catur `FeedIG`, & proteksi anti-reject microstock.
+1. `skill/vector_architecture.md` — Gaya bawaan *Lineless Cel-Shaded Vector* (`stroke=None` default), Cubic Bézier presisi (`PathBuilder`, `.smooth(..., (x, y, "corner"))`, SVG `d`), grouping `<g>` via `VectorGroup`, **`split_vessel` (`Back->Inside->Front`)**, **`ellipse_chord_x`/`front_arc_band` seam coupling + clipped shadow**, tucking `5–15px` anti-celah, `photo_placeholder` kotak catur `FeedIG`, & proteksi anti-reject microstock.
 2. `skill/pattern_and_isometric.md` — Spesifikasi 2 kategori fokus Mode Mesin (`CutoutObject` vs `FullDesign`: `SeamlessPattern` + `FeedIG`), plus `SeamlessTile`, `IsoScene`, `radial_repeat`, & `mirror_x`.
 3. `skill/workflow_and_schedule.md` — Alur Drive `Vector Generator` (`Hasil Vector / <Hari>, DD-MM-YYYY`), Prioritas `01_Wajib_Mirip` -> `02_Referensi_Gaya` -> `AUTO MESIN` baca `15–25` `MESIN_` & inspeksi visual `6–10` `MESIN_*.png` terbaru, wajib generate **`work/concept_ref.png` dulu sebelum coding** (lalu analisa ulang secara visual), upload **2 file bernama sama `<slug>.svg` + `<slug>.eps` langsung tanpa ZIP**, buat gambar perbandingan **`output/<slug>_comparison.png`** (`make_comparison.py`) untuk **ditampilkan di chat** & diarsipkan ke `Sudah Dieksekusi` (tanpa `.txt`).
 

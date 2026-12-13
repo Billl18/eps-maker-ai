@@ -79,5 +79,33 @@ jobs:
           EOF
           python3 scripts/run_vector.py /tmp/vec_test/job_feed_ig.py
           python3 -c "import base64, zlib, xml.etree.ElementTree as ET; from pathlib import Path; from PIL import Image; eps_b=Path('/tmp/vec_test/out_feed/feed_ig_test.eps').read_bytes(); svg=Path('/tmp/vec_test/out_feed/feed_ig_test.svg').read_text(); assert '%%BoundingBox: 0 0 3072 3840' in eps_b.decode('ascii'); ET.fromstring(svg); assert 'id=\"Photo_Placeholder_Frame\"' in svg and 'id=\"Placeholder_Text_Guide\"' in svg; im=Image.open('/tmp/vec_test/out_feed/feed_ig_test_preview.png'); print('FEED SVG+EPS:', im.size, im.info.get('dpi')); assert im.size == (3072, 3840) and round(im.info['dpi'][0]) == 300"
+
+          cat > /tmp/vec_test/job_cutout.py <<'EOF'
+          from engine import VectorScene, PathBuilder, cel_palette, ellipse_chord_x, front_arc_band, export_vector_and_preview
+          scene = VectorScene.from_ratio("1:1", name="cutout_vessel_seam")
+          scene.layer("Layer_0_Background").rect(0, 0, scene.width, scene.height, fill="#FFFFFF")
+          main = scene.layer("Layer_3_Main_Subject")
+          pot = cel_palette("#C96A42"); soil = cel_palette("#5A331D"); leaf = cel_palette("#3F8F46")
+          back, inside, front = main.split_vessel("Planter")
+          back.ellipse(1100, 2100, 420, 110, fill=pot["light"])
+          back.ellipse(1100, 2110, 360, 85, fill=soil["base"])
+          front.path(front_arc_band(1100, 2100, 420, 110, 140, top_ry_curve=85), fill=pot["base"])
+          front.path(front_arc_band(1100, 2200, 370, 95, 760, rx_bot=280), fill=pot["shade1"])
+          for i, dx in enumerate((-80, 0, 85)):
+              inside.path(PathBuilder().M(1100 + dx - 16, 2115).Q(1100 + dx * 2, 1650, 1100 + dx * 2.5, 1320).L(1100 + dx * 2.5 + 22, 1320).Q(1100 + dx * 2 + 18, 1650, 1100 + dx + 16, 2115).Z(), fill=leaf["base"])
+              inside.circle(1100 + dx * 2.5, 1260 - i * 40, 160, fill=leaf["light"] if i % 2 else leaf["base"])
+          globe_cx, globe_cy, globe_r, y_seam = 2750.0, 2100.0, 560.0, 1700.0
+          _, _, chord_dx = ellipse_chord_x(globe_cx, globe_cy, globe_r, globe_r, y_seam)
+          with main.group("Domed_Globe") as g:
+              g.circle(globe_cx, globe_cy, globe_r, fill="#BAE6FD")
+              g.clip_area(PathBuilder().d(f"M {globe_cx-globe_r},{globe_cy} A {globe_r},{globe_r} 0 1,0 {globe_cx+globe_r},{globe_cy} A {globe_r},{globe_r} 0 1,0 {globe_cx-globe_r},{globe_cy} Z"), fn=lambda c: c.path(front_arc_band(globe_cx, y_seam - 20, globe_r + 30, 50, 85), fill="#64748B"))
+              g.ellipse(globe_cx, y_seam - 40, chord_dx + 22, 48, fill="#DC2626")
+              g.path(front_arc_band(globe_cx, y_seam - 40, chord_dx + 22, 48, 42), fill="#B91C1C")
+              g.circle(globe_cx, y_seam - 160, chord_dx * 0.45, fill="#94A3B8")
+          def build():
+              return export_vector_and_preview(scene, out_dir="/tmp/vec_test/out_cutout", slug="cutout_vessel_seam")
+          EOF
+          python3 scripts/run_vector.py /tmp/vec_test/job_cutout.py
+          python3 -c "import xml.etree.ElementTree as ET; from pathlib import Path; svg=Path('/tmp/vec_test/out_cutout/cutout_vessel_seam.svg').read_text(); eps=Path('/tmp/vec_test/out_cutout/cutout_vessel_seam.eps').read_text(); ET.fromstring(svg); assert '%%BoundingBox: 0 0 3840 3840' in eps; i1, i2, i3 = svg.index('Planter_Back'), svg.index('Planter_Inside'), svg.index('Planter_Front'); assert i1 < i2 < i3; print('CUTOUT VESSEL+SEAM ORDER OK:', i1, i2, i3)"
           python3 scripts/make_comparison.py --ref /tmp/vec_test/out_pat/botanical_test_preview.png --result /tmp/vec_test/out_feed/feed_ig_test_preview.png --out /tmp/vec_test/comparison.png
           ls -lh /tmp/vec_test/comparison.png

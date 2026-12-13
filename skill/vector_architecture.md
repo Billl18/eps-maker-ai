@@ -44,6 +44,15 @@ pb.Z()
    - Gunakan `VectorScene.from_ratio("1:1")` / `"4:5"` / `"16:9"`. Engine menormalisasi artboard `.svg` & `.eps` ke **4K dalam satuan `pt`** (sisi terpanjang **`3840 pt`**) serta merender `<slug>_preview.png` (`3840 px @ 300 PPI`).
 4. **Anti-Gap Tucking `5–15px`:**
    - Bagian sambungan (tangkai masuk buah/pot, kuah di dalam bibir mangkok, isian roti lapis) **WAJIB menyelip `5–15 px`** di bawah penutupnya agar tidak muncul celah hairline saat zoom `400%`.
+5. **WAJIB 3-Split Z-Order untuk Wadah/Kontainer (`split_vessel`):**
+   - Untuk **SETIAP** objek berisi isi (pot tanaman, vas, mangkok, cangkir, keranjang, saku, kotak terbuka, wadah cairan), **WAJIB** gunakan `back, inside, front = layer.split_vessel("Nama_Wadah")`:
+     - `back` -> bibir belakang, dinding dalam belakang, & media isi (**tanah / kuah / kopi / air**).
+     - `inside` -> isi di dalam wadah (**batang/tangkai tanaman, sedotan, sendok, topping**) yang pangkalnya menancap & menyelip masuk ke media di `back` (JANGAN pernah gambar tanaman sebelum `back`!).
+     - `front` -> sabit bibir depan (`front_arc_band(cx, cy, rx, ry, lip_h, top_ry_curve=ry_in)`), badan depan wadah, & highlight bibir depan sehingga pangkal/bagian bawah isi terbingkai rapi *di dalam* wadah.
+6. **WAJIB Geometric Seam Coupling (`ellipse_chord_x` & `front_arc_band`) untuk Tutup / Sambungan:**
+   - Untuk **SETIAP** sambungan berlekuk/sferis/silindris (tutup di atas bola kaca/toples, topi di kepala, atap di menara, kerah/knob di puncak kubah):
+     - Hitung lebar potong eksak memakai `xL, xR, dx = ellipse_chord_x(cx, cy, rx, ry, y_seam)` — **DILARANG** menebak lebar tutup secara terpisah! Tutup menumpang pakai lebar `dx + overhang`, dan bagian bawah tutup mengikuti kelengkungan depan (`front_arc_band`) yang menyelip menutupi sambungan atas objek induk.
+     - **Bayangan kontak bawah tutup/bibir WAJIB di-clip di dalam siluet induk** (`layer.clip_area(host_silhouette, ...)` tepat di belakang tutup) sambil menyelip `10–20 px` ke atas di bawah tutup — agar bayangan melengkung menempel mulus pada permukaan lengkung tanpa melebar keluar siluet dan tanpa celah putih di kiri/kanan.
 
 ---
 

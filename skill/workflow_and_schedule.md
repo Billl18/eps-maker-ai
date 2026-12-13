@@ -63,8 +63,11 @@ Setelah menentukan konsep dari Mode 1 / 2 / 3 (kecuali Mode 1 sudah menyediakan 
    python3 scripts/run_vector.py work/vector_job.py
    ```
    Output otomatis di `output/<slug>/`: **`<slug>.svg`**, **`<slug>.eps`**, dan **`<slug>_preview.png`** (`3840 px @ 300 PPI`) + `work/<slug>_tiled_proof.png` bila pattern.
-3. **WAJIB INSPEKSI VISUAL LOKAL & BUAT GAMBAR PERBANDINGAN (`make_comparison.py`):**
-   - Buka `output/<slug>/<slug>_preview.png` (serta `work/<slug>_tiled_proof.png` `2×2` bila pattern) dan bandingkan terhadap `work/concept_ref.png`: pastikan **ZERO** gap hairline, **ZERO** outline komik tak diinginkan pada gaya lineless, komposisi & warna hidup, serta kotak catur `FeedIG` jelas terbaca. Perbaiki kode & build ulang bila masih kurang rapi!
+3. **WAJIB INSPEKSI VISUAL LOKAL & AUDIT SAMBUNGAN/WADAH (`make_comparison.py`):**
+   - Buka `output/<slug>/<slug>_preview.png` (serta `work/<slug>_tiled_proof.png` `2×2` bila pattern) — jika objek utama punya wadah atau sambungan rumit, lakukan crop/zoom dekat di `work/` sebelum menyetujui — dan bandingkan terhadap `work/concept_ref.png`:
+     - **Containment Check:** pastikan batang/tangkai/sedotan/isi benar-benar muncul **dari dalam** tanah/cairan/mulut wadah (`Back -> Inside -> Front` via `split_vessel`), bukan terlihat berada di belakang bibir belakang wadah.
+     - **Seam & Contact Shadow Check:** pastikan tutup/topi/knob/atap/pegangan menempel persis mengikuti lengkung objek induk (`ellipse_chord_x` + `front_arc_band` + bayangan kontak ter-`clip_area`), **ZERO** celah mengambang di pojok kiri/kanan dan **ZERO** bayangan melebihi siluet.
+     - **Quality Check:** **ZERO** gap hairline, **ZERO** outline komik tak diinginkan pada gaya lineless, komposisi & warna hidup, serta kotak catur `FeedIG` jelas terbaca. Perbaiki kode & build ulang bila masih ada sedikit saja ketidakpasan!
    - Buat 1 gambar perbandingan berdampingan (`REFERENSI (NANO BANANA)` vs `HASIL PRODUKSI AI`):
      ```bash
      python3 scripts/make_comparison.py --ref <work/concept_ref.png_atau_ref_image> --result output/<slug>/<slug>_preview.png --out output/<slug>_comparison.png
