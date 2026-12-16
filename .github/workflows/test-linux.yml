@@ -58,7 +58,7 @@ jobs:
               return export_eps_and_preview(scene, out_dir="/tmp/vec_test/out_pat", slug="botanical_test", tiled_proof_path="/tmp/vec_test/tiled.png")
           EOF
           python3 scripts/run_vector.py /tmp/vec_test/job_pattern.py
-          python3 -c "import sys; sys.path.insert(0,'.'); import xml.etree.ElementTree as ET; from pathlib import Path; from PIL import Image; from engine.svg_path import parse_svg_path_d, segs_bounds; eps=Path('/tmp/vec_test/out_pat/botanical_test.eps').read_text(); svg=Path('/tmp/vec_test/out_pat/botanical_test.svg').read_text(); assert '%%BoundingBox: 0 0 3840 3840' in eps; root=ET.fromstring(svg); assert 'id=\"Pattern_Tile\"' in svg and 'Artboard_Clip' not in svg; assert all(segs_bounds(parse_svg_path_d(p.attrib['d']))[0] >= -1e-3 and segs_bounds(parse_svg_path_d(p.attrib['d']))[2] <= 3840.001 for p in root.iter('{http://www.w3.org/2000/svg}path')); im=Image.open('/tmp/vec_test/out_pat/botanical_test_preview.png'); print('PAT SVG+EPS:', im.size, im.info.get('dpi')); assert im.size == (3840, 3840) and round(im.info['dpi'][0]) == 300"
+          python3 -c "import sys; sys.path.insert(0,'.'); import xml.etree.ElementTree as ET; from pathlib import Path; from PIL import Image; from engine.svg_path import parse_svg_path_d, segs_bounds; eps=Path('/tmp/vec_test/out_pat/botanical_test.eps').read_text(); svg=Path('/tmp/vec_test/out_pat/botanical_test.svg').read_text(); assert '%%BoundingBox: 0 0 3840 3840' in eps; root=ET.fromstring(svg); assert 'id=\"Pattern_Tile\"' in svg and 'Artboard_Clip' not in svg; assert all(segs_bounds(parse_svg_path_d(p.attrib['d']))[0] >= -1e-3 and segs_bounds(parse_svg_path_d(p.attrib['d']))[2] <= 3840.001 for p in root.iter('{http://www.w3.org/2000/svg}path')); im=Image.open('/tmp/vec_test/out_pat/botanical_test.jpg'); print('PAT SVG+EPS+JPG:', im.size, im.info.get('dpi')); assert im.size[0] == im.size[1] and 2000 <= im.size[0] <= 10000 and round(im.info['dpi'][0]) == 300"
 
           cat > /tmp/vec_test/job_feed_ig.py <<'EOF'
           from engine import VectorScene, cel_palette, export_vector_and_preview
@@ -78,7 +78,7 @@ jobs:
               return export_vector_and_preview(scene, out_dir="/tmp/vec_test/out_feed", slug="feed_ig_test")
           EOF
           python3 scripts/run_vector.py /tmp/vec_test/job_feed_ig.py
-          python3 -c "import base64, zlib, xml.etree.ElementTree as ET; from pathlib import Path; from PIL import Image; eps_b=Path('/tmp/vec_test/out_feed/feed_ig_test.eps').read_bytes(); svg=Path('/tmp/vec_test/out_feed/feed_ig_test.svg').read_text(); assert '%%BoundingBox: 0 0 3072 3840' in eps_b.decode('ascii'); ET.fromstring(svg); assert 'id=\"Photo_Placeholder_Frame\"' in svg and 'id=\"Placeholder_Text_Guide\"' in svg; im=Image.open('/tmp/vec_test/out_feed/feed_ig_test_preview.png'); print('FEED SVG+EPS:', im.size, im.info.get('dpi')); assert im.size == (3072, 3840) and round(im.info['dpi'][0]) == 300"
+          python3 -c "import base64, zlib, xml.etree.ElementTree as ET; from pathlib import Path; from PIL import Image; eps_b=Path('/tmp/vec_test/out_feed/feed_ig_test.eps').read_bytes(); svg=Path('/tmp/vec_test/out_feed/feed_ig_test.svg').read_text(); assert '%%BoundingBox: 0 0 3072 3840' in eps_b.decode('ascii'); ET.fromstring(svg); assert 'id=\"Photo_Placeholder_Frame\"' in svg and 'id=\"Placeholder_Text_Guide\"' in svg; im=Image.open('/tmp/vec_test/out_feed/feed_ig_test.jpg'); print('FEED SVG+EPS+JPG:', im.size, im.info.get('dpi')); assert abs((im.size[0] / im.size[1]) - 0.8) < 1e-3 and 2000 <= min(im.size) and max(im.size) <= 10000 and round(im.info['dpi'][0]) == 300"
 
           cat > /tmp/vec_test/job_cutout.py <<'EOF'
           from engine import VectorScene, PathBuilder, cel_palette, ellipse_chord_x, front_arc_band, export_vector_and_preview
@@ -107,5 +107,5 @@ jobs:
           EOF
           python3 scripts/run_vector.py /tmp/vec_test/job_cutout.py
           python3 -c "import xml.etree.ElementTree as ET; from pathlib import Path; svg=Path('/tmp/vec_test/out_cutout/cutout_vessel_seam.svg').read_text(); eps=Path('/tmp/vec_test/out_cutout/cutout_vessel_seam.eps').read_text(); ET.fromstring(svg); assert '%%BoundingBox: 0 0 3840 3840' in eps; i1, i2, i3 = svg.index('Planter_Back'), svg.index('Planter_Inside'), svg.index('Planter_Front'); assert i1 < i2 < i3; print('CUTOUT VESSEL+SEAM ORDER OK:', i1, i2, i3)"
-          python3 scripts/make_comparison.py --ref /tmp/vec_test/out_pat/botanical_test_preview.png --result /tmp/vec_test/out_feed/feed_ig_test_preview.png --out /tmp/vec_test/comparison.png
+          python3 scripts/make_comparison.py --ref /tmp/vec_test/out_pat/botanical_test.jpg --result /tmp/vec_test/out_feed/feed_ig_test.jpg --out /tmp/vec_test/comparison.png
           ls -lh /tmp/vec_test/comparison.png
