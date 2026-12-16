@@ -799,16 +799,32 @@ def _emit_rl_item(c: canvas.Canvas, it, h: float) -> None:
         c.restoreState()
 
 
-def render_preview_png(
+def _srgb_icc_bytes() -> bytes | None:
+    try:
+        from PIL import ImageCms
+        return ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    except Exception:
+        return None
+
+
+def _compute_magnific_scale(w: float, h: float, target_long: float = 4000.0) -> float:
+    scale = max(target_long / max(w, h), 2048.0 / max(1.0, min(w, h)))
+    max_side_cap = 9800.0 / max(w, h)
+    max_mp_cap = math.sqrt(95_000_000.0 / max(1.0, w * h))
+    return min(scale, max_side_cap, max_mp_cap)
+
+
+def render_preview_jpg(
     scene: VectorScene,
-    preview_png: Path,
+    preview_jpg: Path,
     tiled_proof_png: Path | None = None,
-    target_px: float = 3840.0,
+    target_px: float = 4000.0,
     ppi: int = 300,
+    min_bytes: int = 1_572_864,
 ) -> Path:
-    """Render exact geometric PDF vector twin via ReportLab -> PyMuPDF into crisp 4K 300-PPI PNG preview."""
+    """Render exact geometric PDF vector twin into Magnific-compliant sRGB JPEG (2000-10000px, >= 1.5MB, 300 PPI)."""
     w, h = scene.width, scene.height
-    tmp_pdf = preview_png.with_suffix(".twin.pdf")
+    tmp_pdf = preview_jpg.with_suffix(".twin.pdf")
     tmp_pdf.parent.mkdir(parents=True, exist_ok=True)
 
     c = canvas.Canvas(str(tmp_pdf), pagesize=(w, h))
@@ -825,17 +841,29 @@ def render_preview_png(
     c.showPage()
     c.save()
 
+    icc = _srgb_icc_bytes()
     doc = fitz.open(str(tmp_pdf))
-    # Guarantee 4K pixel resolution (long edge = 3840px) tagged at 300 PPI
-    scale = target_px / max(w, h)
-    pix = doc[0].get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
-    img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-    img.save(preview_png, "PNG", dpi=(ppi, ppi))
+    base_scale = _compute_magnific_scale(w, h, target_px)
+    first_img = None
+
+    for mult, qual in ((1.0, 98), (1.35, 100), (1.75, 100), (2.25, 100)):
+        scale = min(base_scale * mult, 9800.0 / max(w, h), math.sqrt(95_000_000.0 / max(1.0, w * h)))
+        pix = doc[0].get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
+        img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+        if first_img is None:
+            first_img = img
+        save_kw = {"format": "JPEG", "quality": qual, "subsampling": 0, "dpi": (ppi, ppi)}
+        if icc:
+            save_kw["icc_profile"] = icc
+        img.save(preview_jpg, **save_kw)
+        if preview_jpg.stat().st_size >= min_bytes:
+            break
+
     doc.close()
     tmp_pdf.unlink(missing_ok=True)
 
-    if scene.is_pattern and tiled_proof_png is not None:
-        tile = img.resize((900, int(round(900 * img.height / max(1, img.width)))), Image.Resampling.LANCZOS)
+    if scene.is_pattern and tiled_proof_png is not None and first_img is not None:
+        tile = first_img.resize((900, int(round(900 * first_img.height / max(1, first_img.width)))), Image.Resampling.LANCZOS)
         tw, th = tile.size
         proof = Image.new("RGB", (tw * 2, th * 2))
         proof.paste(tile, (0, 0))
@@ -846,6 +874,24 @@ def render_preview_png(
         proof.save(tiled_proof_png, "PNG", dpi=(ppi, ppi))
         print(f"[ok] 2x2 seamless tile proof written: {tiled_proof_png}")
 
+    return preview_jpg
+
+
+def render_preview_png(
+    scene: VectorScene,
+    preview_png: Path,
+    tiled_proof_png: Path | None = None,
+    target_px: float = 3840.0,
+    ppi: int = 300,
+) -> Path:
+    """Backward-compatible wrapper: if given .jpg writes Magnific JPEG; if .png writes crisp PNG."""
+    if preview_png.suffix.lower() in (".jpg", ".jpeg"):
+        return render_preview_jpg(scene, preview_png, tiled_proof_png=tiled_proof_png, target_px=target_px, ppi=ppi)
+    jpg_tmp = preview_png.with_suffix(".tmp_prev.jpg")
+    render_preview_jpg(scene, jpg_tmp, tiled_proof_png=tiled_proof_png, target_px=target_px, ppi=ppi)
+    with Image.open(jpg_tmp) as im:
+        im.save(preview_png, "PNG", dpi=(ppi, ppi))
+    jpg_tmp.unlink(missing_ok=True)
     return preview_png
 
 
@@ -857,7 +903,7 @@ def export_eps_and_preview(
     strict_min_shapes: int = 12,
     enforce_4k_pt: bool = True,
 ) -> tuple[Path, Path]:
-    """Validate microstock compliance, enforce 4K pt + 300 PPI standard, export twin .svg + .eps and PNG preview."""
+    """Validate Magnific-compatible pure vector compliance, export twin .svg + .eps + .jpg preview (same stem)."""
     scene.validate(strict_min_shapes=strict_min_shapes)
     if enforce_4k_pt:
         scene.ensure_4k_pt(3840.0)
@@ -870,21 +916,33 @@ def export_eps_and_preview(
 
     svg_file = write_svg(scene, out_p / f"{name_slug}.svg")
     eps_file = write_eps(scene, out_p / f"{name_slug}.eps")
-    prev_file = out_p / f"{name_slug}_preview.png"
+    prev_file = out_p / f"{name_slug}.jpg"
     proof_p = Path(tiled_proof_path) if tiled_proof_path else (out_p.parent / f"{name_slug}_tiled_proof.png" if scene.is_pattern else None)
-    render_preview_png(scene, prev_file, tiled_proof_png=proof_p, target_px=3840.0, ppi=300)
+    render_preview_jpg(scene, prev_file, tiled_proof_png=proof_p, target_px=4000.0, ppi=300)
 
+    eps_bytes = eps_file.stat().st_size
+    jpg_bytes = prev_file.stat().st_size
     with Image.open(prev_file) as im:
         pw, ph = im.size
         dpi_info = im.info.get("dpi", (300, 300))
-        # Also emit lightweight 800px thumbnail outside output/<slug>/ for fast Drive MESIN_ archiving
         thumb_copy = im.copy()
         thumb_copy.thumbnail((800, 800), Image.Resampling.LANCZOS)
         mesin_thumb = out_p.parent / f"{name_slug}_mesin_thumb.png"
         thumb_copy.save(mesin_thumb, "PNG", optimize=True)
 
+    if eps_bytes < 524_288:
+        print(
+            f"[warn] EPS size {eps_bytes / 1024:.1f} KB < 0.5 MB Magnific minimum! "
+            f"Perkaya detail vektor / gabung jadi pack set agar >= 0.5 MB."
+        )
+    if jpg_bytes < 1_572_864:
+        print(
+            f"[warn] JPG preview size {jpg_bytes / 1024 / 1024:.2f} MB < 1.5 MB Magnific minimum!"
+        )
+
     print(
-        f"[ok] Exported SVG+EPS: {svg_file.name} ({svg_file.stat().st_size}B) & {eps_file.name} ({eps_file.stat().st_size}B) | "
+        f"[ok] Exported 3 files: {svg_file.name} ({svg_file.stat().st_size}B), "
+        f"{eps_file.name} ({eps_bytes / 1024:.1f}KB), {prev_file.name} ({jpg_bytes / 1024 / 1024:.2f}MB) | "
         f"artboard={int(round(scene.width))}x{int(round(scene.height))}pt | "
         f"preview={pw}x{ph}px @ {int(round(dpi_info[0]))} PPI | "
         f"shapes={shapes} | cubic_beziers={curves}"

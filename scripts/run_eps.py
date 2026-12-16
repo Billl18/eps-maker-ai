@@ -40,20 +40,29 @@ def verify_deliverables_dir(eps_path: Path) -> None:
     dirs = [p.name for p in sorted(folder.iterdir()) if p.is_dir()]
     eps_files = [f for f in files if f.lower().endswith(".eps")]
     svg_files = [f for f in files if f.lower().endswith(".svg")]
-    png_files = [f for f in files if f.lower().endswith(".png")]
+    jpg_files = [f for f in files if f.lower().endswith(".jpg")]
     if (
         dirs
         or len(eps_files) != 1
         or len(svg_files) != 1
-        or len(png_files) != 1
+        or len(jpg_files) != 1
         or len(files) != 3
-        or Path(eps_files[0]).stem != Path(svg_files[0]).stem
+        or len({Path(eps_files[0]).stem, Path(svg_files[0]).stem, Path(jpg_files[0]).stem}) != 1
     ):
         raise RuntimeError(
-            f"Folder output wajib berisi TEPAT 1 .svg + 1 .eps bernama sama + 1 _preview.png tanpa subfolder, "
+            f"Folder output wajib berisi TEPAT 3 file bernama sama (.svg + .eps + .jpg) tanpa subfolder, "
             f"ditemukan files={files}, dirs={dirs}"
         )
-    print(f"[ok] Deliverables clean (twin SVG+EPS + 1 preview PNG, no ZIP): {files}")
+    from PIL import Image
+    jpg_p = folder / jpg_files[0]
+    with Image.open(jpg_p) as jim:
+        jw, jh = jim.size
+        jmode = jim.mode
+    if jmode != "RGB" or min(jw, jh) < 2000 or max(jw, jh) > 10000 or (jw * jh) < 4_000_000:
+        raise RuntimeError(
+            f"Preview JPG tidak memenuhi syarat Magnific (RGB, 2000-10000px, >=4MP): {jw}x{jh} ({jmode})"
+        )
+    print(f"[ok] Deliverables Magnific-ready (3 file bernama sama: .svg + .eps + .jpg {jw}x{jh}): {files}")
 
 
 def run_py_job(job_path: Path, args_out: str | None, args_slug: str | None) -> int:

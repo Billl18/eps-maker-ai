@@ -1,6 +1,6 @@
-# Vector Generator Engine (`SVG + EPS`)
+# Vector Generator Engine (`SVG + EPS + JPG` — Standar Magnific)
 
-Repository ini adalah **Mesin Pembuat File Kembar Vektor `.svg` + `.eps` (`EPSF-3.0`) 4K `pt` & `300 PPI`** beserta kumpulan **Skill Teknis Opsional (`Skill/`)**.
+Repository ini adalah **Mesin Pembuat 3 File Kembar Vektor `.svg` + `.eps` (`EPSF-3.0`, RGB) + `.jpg` (`sRGB`, `2,000–10,000 px`, `1.5–80 MB`, `300 PPI`)** berstandar **Magnific / Microstock** beserta kumpulan **Skill Teknis (`Skill/`)**.
 
 > **Prinsip Fleksibilitas (`User Prompt Always Wins`)**:
 > Repo ini bersifat universal tanpa aturan Google Drive, mode otomatis terjadwal, atau pengiriman pribadi. Semua panduan di **`Skill/`** bersifat opsional dan selalu mengikuti instruksi prompt pengguna.

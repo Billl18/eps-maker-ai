@@ -37,10 +37,16 @@ Hindari poligon patah bersegmen lurus untuk lengkungan organik; gunakan kurva B�
 
 ---
 
-## 4. Photo Placeholder (`photo_placeholder`) & Validator Vektor Murni
+## 4. Photo Placeholder (`photo_placeholder`), Standar Magnific, & Validator Vektor Murni
 - Gunakan `main.photo_placeholder(x, y, w, h, rx=32, obscured=False)` untuk template frame foto kotak catur abu-putih (`obscured=True` hanya bila posisi kotak foto tertutup sebagian dekorasi sehingga butuh sub-grup `Placeholder_Text_Guide`).
+- **Standar Kualitas Magnific (Aman juga untuk Adobe Stock & Shutterstock)**:
+  1. **Output 3 File Kembar Bernama Sama (`output/<slug>/`)**: `<slug>.svg`, `<slug>.eps` (`RGB`, `0.5 MB – 80 MB`), dan `<slug>.jpg` (`sRGB`, `2,000–10,000 px`, `4–100 MP`, `1.5 MB – 80 MB`, `300 PPI`).
+  2. **DILARANG menaruh foto/bitmap** di dalam EPS/SVG (`<image>`, raster hidden, atau hasil *live trace* pada ilustrasi flat/geometris).
+  3. **Grup & Penamaan Bahasa Inggris**: Setiap elemen terkelompok rapi dalam `VectorGroup` dengan nama deskriptif Bahasa Inggris; bebas objek tercecer di luar artboard.
+  4. **Anti-Aset Terlalu Sederhana**: Ikon/elemen tunggal sederhana wajib dikemas menjadi **set/pack bertema** agar bernilai jual tinggi sekaligus memenuhi ukuran minimum EPS `>= 0.5 MB`.
+  5. **Hak Cipta & Font**: 100% bebas merek/logo/perangkat ikonik (gunakan model generik terbaru, tanpa frame Polaroid/produk berhak cipta); gunakan hanya font komersial gratis di `fonts/`.
 - **Syarat Lolos Validator Vektor (`run_vector.py`)**:
   1. Nol bitmap (`<image>`), nol transparansi (`opacity < 1`, `rgba`, `hsla`, `blend-mode`), & nol filter blur (`feGaussianBlur`, `drop-shadow`).
   2. Nol `<text>` font sistem mentah — konversi ke kurva via `text_outline(..., "fonts/...", ...)`.
-  3. Kekayaan bentuk memadai (target `25–150+` bentuk Bézier, minimal `>= 12`).
-- Setelah `python3 scripts/run_vector.py work/vector_job.py`, wajib inspeksi visual `output/<slug>/<slug>_preview.png` (`3840 px @ 300 PPI`) untuk memastikan sambungan wadah (`Containment`), tutup (`Seam`), dan komposisi presisi.
+  3. Kekayaan bentuk memadai (target `35–180+` bentuk Bézier agar siluet & ukuran EPS solid).
+- Setelah `python3 scripts/run_vector.py work/vector_job.py`, wajib inspeksi visual `output/<slug>/<slug>.jpg` untuk memastikan sambungan wadah (`Containment`), tutup (`Seam`), dan komposisi presisi.
